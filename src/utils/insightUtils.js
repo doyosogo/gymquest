@@ -1,9 +1,6 @@
-export function getProgressInsights() {
-  const completedWorkouts =
-    JSON.parse(localStorage.getItem('completedWorkouts')) || []
-
-  const personalRecords =
-    JSON.parse(localStorage.getItem('personalRecords')) || {}
+export function getProgressInsights(state) {
+  const completedWorkouts = state.completedSessions
+  const personalRecords = state.progression.personalRecords
 
   if (completedWorkouts.length === 0) {
     return {
@@ -13,7 +10,7 @@ export function getProgressInsights() {
   }
 
   const totalVolume = completedWorkouts.reduce(
-    (sum, workout) => sum + (workout.totalVolume || 0),
+    (sum, workout) => sum + (workout.volumeKg ?? 0),
     0
   )
 
@@ -21,11 +18,11 @@ export function getProgressInsights() {
 
   const latestWorkout = completedWorkouts[completedWorkouts.length - 1]
 
-  const recordsArray = Object.values(personalRecords)
+  const recordsArray = [...personalRecords]
 
   const strongestLift =
     recordsArray.length > 0
-      ? recordsArray.sort((a, b) => b.bestWeight - a.bestWeight)[0]
+      ? recordsArray.sort((a, b) => b.bestWeightKg - a.bestWeightKg)[0]
       : null
 
   const previousWorkout =
@@ -37,7 +34,7 @@ export function getProgressInsights() {
 
   if (previousWorkout) {
     const difference =
-      (latestWorkout.totalVolume || 0) - (previousWorkout.totalVolume || 0)
+      (latestWorkout.volumeKg ?? 0) - (previousWorkout.volumeKg ?? 0)
 
     if (difference > 0) {
       improvementMessage = `Your latest workout volume increased by ${difference} kg compared to your previous quest.`

@@ -39,7 +39,7 @@ export function isInstant(value) {
 export const isDay = value => typeof value === 'string' && isInstant(value + 'T00:00:00.000Z')
 
 export function observationMetrics(observation) {
-  if (observation.kind === 'legacy-aggregate') {
+  if (['legacy-aggregate', 'aggregate'].includes(observation.kind)) {
     return {
       volumeKg: observation.setCount * observation.reps * observation.weightKg,
       maxWeightKg: observation.weightKg,
@@ -76,7 +76,7 @@ function uniqueRows(rows, isValid, getId = row => row.id) {
 
 function observationIsValid(observation) {
   if (!isObject(observation)) return false
-  if (observation.kind === 'legacy-aggregate') {
+  if (['legacy-aggregate', 'aggregate'].includes(observation.kind)) {
     return observation.sets === undefined && isPositiveCount(observation.setCount) &&
       isPositiveCount(observation.reps) && isAmount(observation.weightKg) &&
       isAmount(observationMetrics(observation).volumeKg)
@@ -104,27 +104,32 @@ export function recordedEntriesAreValid(entries, active = false) {
   return new Set(setIds).size === setIds.length
 }
 
+export function aggregateEntriesAreValid(entries, kind = 'aggregate') {
+  return uniqueRows(entries, entry => entryIsValid(entry) &&
+    observationIsValid(entry.observation) && entry.observation.kind === kind)
+}
+
 export function sessionIsValid(session, active = false) {
   if (!isObject(session) || !isId(session.id) || !isText(session.routineName) ||
       !supportedAlias(session.legacyId) ||
       (session.routineId !== undefined && !isId(session.routineId)) ||
       (session.startedAt !== undefined && !isInstant(session.startedAt))) return false
 
-  if (session.source !== 'legacy' && session.source !== 'recorded') return false
+  if (!['legacy', 'recorded', 'logged-aggregate'].includes(session.source)) return false
   const legacy = session.source === 'legacy'
   if (!legacy && session.id.startsWith('legacy:')) return false
-  const entriesValid = legacy
-    ? uniqueRows(session.entries, entry => entryIsValid(entry) &&
-      observationIsValid(entry.observation) && entry.observation.kind === 'legacy-aggregate')
-    : recordedEntriesAreValid(session.entries, active)
+  const recordedSets = session.source === 'recorded'
+  const entriesValid = recordedSets
+    ? recordedEntriesAreValid(session.entries, active)
+    : aggregateEntriesAreValid(session.entries, legacy ? 'legacy-aggregate' : 'aggregate')
   if (!entriesValid) return false
 
   const latest = active ? session.updatedAt : session.completedAt
-  if (!legacy && session.entries.some(entry => entry.observation.sets.some(set =>
+  if (recordedSets && session.entries.some(entry => entry.observation.sets.some(set =>
     set.loggedAt !== undefined && (set.loggedAt < session.startedAt || set.loggedAt > latest)))) return false
 
   if (active) {
-    return !legacy && isInstant(session.startedAt) && isInstant(session.updatedAt) &&
+    return recordedSets && isInstant(session.startedAt) && isInstant(session.updatedAt) &&
       session.startedAt <= session.updatedAt && session.completedAt === undefined &&
       session.xpEarned === undefined && session.volumeKg === undefined
   }

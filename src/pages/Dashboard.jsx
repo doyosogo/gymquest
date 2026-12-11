@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useRef, useState } from 'react'
+import { usePersistence, persistenceMessage } from '../persistence/appContext.js'
 import {
   BarChart,
   Bar,
@@ -8,39 +9,29 @@ import {
   ResponsiveContainer,
 } from 'recharts'
 import { motion } from 'framer-motion'
-import {
-  getWeeklyQuestProgress,
-  claimWeeklyQuestReward,
-} from '../utils/questUtils'
+import { getWeeklyQuestProgress } from '../utils/questUtils'
 import { getProgressInsights } from '../utils/insightUtils'
 
 function Dashboard() {
-  const [xp, setXp] = useState(0)
-  const [completedWorkouts, setCompletedWorkouts] = useState([])
-  const [streak, setStreak] = useState(0)
-  const [weeklyQuest, setWeeklyQuest] = useState(null)
-  const [insights, setInsights] = useState(null)
+  const { view, store } = usePersistence()
+  const { xp, streak } = view.state.progression
+  const completedWorkouts = view.state.completedSessions
+  const weeklyQuest = getWeeklyQuestProgress(view.state)
+  const insights = getProgressInsights(view.state)
+  const pending = useRef(false)
+  const [claiming, setClaiming] = useState(false)
+  const [feedback, setFeedback] = useState(null)
 
-  function refreshDashboard() {
-    setXp(Number(localStorage.getItem('xp')) || 0)
-    setStreak(Number(localStorage.getItem('streak')) || 0)
-
-    const savedCompleted =
-      JSON.parse(localStorage.getItem('completedWorkouts')) || []
-
-    setCompletedWorkouts(savedCompleted)
-    setWeeklyQuest(getWeeklyQuestProgress())
-    setInsights(getProgressInsights())
-  }
-
-  useEffect(() => {
-    refreshDashboard()
-  }, [])
-
-  function handleClaimReward() {
-    const result = claimWeeklyQuestReward()
-    alert(result.message)
-    refreshDashboard()
+  async function handleClaimReward() {
+    if (pending.current) return
+    pending.current = true
+    setClaiming(true)
+    const result = await store.claimWeekly(view.revision, weeklyQuest.periodId)
+    setFeedback(result.ok
+      ? { ok: true, text: `Weekly quest reward claimed! +${result.claim.xpAwarded} XP` }
+      : { ok: false, text: persistenceMessage(result.code) })
+    pending.current = false
+    setClaiming(false)
   }
 
   const level = Math.floor(xp / 100) + 1
@@ -57,18 +48,18 @@ function Dashboard() {
 
   const totalQuests = completedWorkouts.length
   const totalExercises = completedWorkouts.reduce(
-    (sum, workout) => sum + workout.exercisesCompleted,
+    (sum, workout) => sum + (workout.exercisesCompleted ?? 0),
     0
   )
 
   const xpChartData = completedWorkouts.slice(-7).map((workout, index) => ({
     name: `Q${index + 1}`,
-    xp: workout.xpEarned,
+    xp: workout.xpEarned ?? 0,
   }))
 
   const volumeChartData = completedWorkouts.slice(-7).map((workout, index) => ({
     name: `Q${index + 1}`,
-    volume: workout.totalVolume || 0,
+    volume: workout.volumeKg ?? 0,
   }))
 
   const cardStyle =
@@ -191,7 +182,7 @@ function Dashboard() {
 
               <button
                 onClick={handleClaimReward}
-                disabled={!weeklyQuest.completed || weeklyQuest.claimed}
+                disabled={claiming || !weeklyQuest.completed || weeklyQuest.claimed}
                 className={`rounded-lg px-4 py-2 font-semibold transition ${
                   weeklyQuest.claimed
                     ? 'cursor-not-allowed bg-green-700 text-white'
@@ -200,10 +191,11 @@ function Dashboard() {
                     : 'cursor-not-allowed bg-slate-700 text-slate-400'
                 }`}
               >
-                {weeklyQuest.claimed ? 'Claimed' : 'Claim Reward'}
+                {weeklyQuest.claimed ? 'Claimed' : claiming ? 'Saving…' : 'Claim Reward'}
               </button>
             </div>
           </div>
+          {feedback && <p className="mt-3" role={feedback.ok ? 'status' : 'alert'}>{feedback.text}</p>}
         </section>
       )}
 
@@ -237,8 +229,8 @@ function Dashboard() {
                 <div className="rounded-xl border border-white/10 bg-white/5 p-4 md:col-span-2">
                   <p className="text-sm text-slate-400">Strongest Lift</p>
                   <p className="mt-1 text-xl font-semibold capitalize">
-                    🏆 {insights.strongestLift.name} —{' '}
-                    {insights.strongestLift.bestWeight} kg
+                    🏆 {insights.strongestLift.exercise.name} —{' '}
+                    {insights.strongestLift.bestWeightKg} kg
                   </p>
                 </div>
               )}
@@ -329,7 +321,7 @@ function Dashboard() {
                   animate={{ opacity: 1, x: 0 }}
                   className="rounded-xl border border-white/10 bg-white/5 p-3 text-slate-300"
                 >
-                  {workout.workoutName} — +{workout.xpEarned} XP
+                  {workout.routineName}{workout.xpEarned !== undefined && ` — +${workout.xpEarned} XP`}
                 </motion.li>
               ))}
           </ul>

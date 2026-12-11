@@ -1,132 +1,55 @@
-import { useEffect, useState } from 'react'
-import {
-  getFromStorage,
-  saveToStorage,
-  getNumberFromStorage,
-  saveNumberToStorage,
-} from '../utils/storage'
-import { updatePersonalRecords } from '../utils/prUtils'
+import { useRef, useState } from 'react'
+import { usePersistence, persistenceMessage } from '../persistence/appContext.js'
+import { createEntityId } from '../persistence/completion.js'
 
 function WorkoutLog() {
-  const [workouts, setWorkouts] = useState([])
+  const { view, store } = usePersistence()
+  const workouts = view.state.routines
   const [exerciseLogs, setExerciseLogs] = useState({})
+  const [feedback, setFeedback] = useState(null)
+  const [saving, setSaving] = useState(false)
+  const pending = useRef(false)
+  const attempts = useRef(new Map())
 
-  useEffect(() => {
-    const savedWorkouts = getFromStorage('workouts')
-    setWorkouts(savedWorkouts)
-  }, [])
-
-  function updateExerciseLog(workoutId, index, field, value) {
-    const key = `${workoutId}-${index}`
-
-    setExerciseLogs((prev) => ({
-      ...prev,
-      [key]: {
-        ...prev[key],
-        [field]: value,
+  function updateExerciseLog(workoutId, entryId, field, value) {
+    setExerciseLogs(previous => ({
+      ...previous,
+      [workoutId]: {
+        ...previous[workoutId],
+        [entryId]: { ...previous[workoutId]?.[entryId], [field]: value },
       },
     }))
   }
 
-  function completeWorkout(workout) {
-    const loggedExercises = workout.exercises
-      .map((exercise, index) => {
-        const key = `${workout.id}-${index}`
-        const log = exerciseLogs[key]
-
-        if (!log?.sets || !log?.reps || !log?.weight) {
-          return null
-        }
-
-        return {
-          name: exercise.name,
-          target: exercise.target,
-          equipment: exercise.equipment,
-          sets: Number(log.sets),
-          reps: Number(log.reps),
-          weight: Number(log.weight),
-          volume: Number(log.sets) * Number(log.reps) * Number(log.weight),
-        }
+  async function completeWorkout(workout) {
+    if (pending.current) return
+    pending.current = true
+    setSaving(true)
+    const id = attempts.current.get(workout.id) ?? createEntityId()
+    attempts.current.set(workout.id, id)
+    const result = await store.completeWorkout(view.revision, {
+      id, routineId: workout.id, logs: exerciseLogs[workout.id] ?? {},
+    })
+    setFeedback(result.ok
+      ? { ok: true, text: `Quest completed! +${result.session.xpEarned} XP` }
+      : { ok: false, text: persistenceMessage(result.code) })
+    if (result.ok || result.code === 'already-completed') {
+      setExerciseLogs(previous => {
+        const next = { ...previous }
+        delete next[workout.id]
+        return next
       })
-      .filter(Boolean)
-
-    if (loggedExercises.length === 0) {
-      alert('Log at least one exercise first.')
-      return
+      attempts.current.delete(workout.id)
     }
-
-    const completedCount = loggedExercises.length
-    const fullWorkoutBonus =
-      completedCount === workout.exercises.length ? 50 : 0
-
-    const xpEarned = completedCount * 10 + fullWorkoutBonus
-
-    const currentXP = getNumberFromStorage('xp')
-    saveNumberToStorage('xp', currentXP + xpEarned)
-
-    const completedWorkouts = getFromStorage('completedWorkouts')
-
-    const totalVolume = loggedExercises.reduce(
-      (sum, exercise) => sum + exercise.volume,
-      0
-    )
-
-    const completedWorkout = {
-      id: Date.now(),
-      workoutName: workout.name,
-      exercisesCompleted: completedCount,
-      totalExercises: workout.exercises.length,
-      loggedExercises,
-      totalVolume,
-      xpEarned,
-      date: new Date().toISOString(),
-    }
-
-    saveToStorage('completedWorkouts', [
-      ...completedWorkouts,
-      completedWorkout,
-    ])
-
-    const newPRs = updatePersonalRecords(loggedExercises)
-
-    const today = new Date().toDateString()
-    const lastWorkoutDate = localStorage.getItem('lastWorkoutDate')
-    let currentStreak = getNumberFromStorage('streak')
-
-    if (lastWorkoutDate) {
-      const lastDate = new Date(lastWorkoutDate)
-      const diffDays =
-        (new Date(today) - lastDate) / (1000 * 60 * 60 * 24)
-
-      if (diffDays === 1) {
-        currentStreak += 1
-      } else if (diffDays > 1) {
-        currentStreak = 1
-      }
-    } else {
-      currentStreak = 1
-    }
-
-    saveNumberToStorage('streak', currentStreak)
-    localStorage.setItem('lastWorkoutDate', today)
-
-    if (newPRs.length > 0) {
-      alert(
-        `Quest completed! +${xpEarned} XP\n\n🔥 New Personal Record!\n${newPRs
-          .map((pr) => pr.name)
-          .join('\n')}`
-      )
-    } else {
-      alert(`Quest completed! +${xpEarned} XP`)
-    }
-
-    setExerciseLogs({})
+    pending.current = false
+    setSaving(false)
   }
 
   return (
     <div>
       <h1 className="mb-6 text-3xl font-bold">Workout Log</h1>
 
+      {feedback && <p className="mb-4" role={feedback.ok ? 'status' : 'alert'}>{feedback.text}</p>}
       {workouts.length === 0 ? (
         <p className="text-slate-400">
           No workouts created yet. Create your first workout first.
@@ -141,11 +64,11 @@ function WorkoutLog() {
               <h2 className="text-xl font-bold">{workout.name}</h2>
 
               <div className="mt-4 grid gap-4">
-                {workout.exercises.map((exercise, index) => {
-                  const key = `${workout.id}-${index}`
+                {workout.entries.map(({ id, exercise }) => {
+                  const log = exerciseLogs[workout.id]?.[id]
 
                   return (
-                    <div key={key} className="rounded-lg bg-slate-800 p-4">
+                    <div key={id} className="rounded-lg bg-slate-800 p-4">
                       <h3 className="font-semibold capitalize">
                         {exercise.name}
                       </h3>
@@ -158,11 +81,13 @@ function WorkoutLog() {
                         <input
                           type="number"
                           placeholder="Sets"
-                          value={exerciseLogs[key]?.sets || ''}
+                          aria-label="Sets"
+                          disabled={saving}
+                          value={log?.sets || ''}
                           onChange={(e) =>
                             updateExerciseLog(
                               workout.id,
-                              index,
+                              id,
                               'sets',
                               e.target.value
                             )
@@ -173,11 +98,13 @@ function WorkoutLog() {
                         <input
                           type="number"
                           placeholder="Reps"
-                          value={exerciseLogs[key]?.reps || ''}
+                          aria-label="Reps"
+                          disabled={saving}
+                          value={log?.reps || ''}
                           onChange={(e) =>
                             updateExerciseLog(
                               workout.id,
-                              index,
+                              id,
                               'reps',
                               e.target.value
                             )
@@ -188,11 +115,13 @@ function WorkoutLog() {
                         <input
                           type="number"
                           placeholder="Weight (kg)"
-                          value={exerciseLogs[key]?.weight || ''}
+                          aria-label="Weight (kg)"
+                          disabled={saving}
+                          value={log?.weight || ''}
                           onChange={(e) =>
                             updateExerciseLog(
                               workout.id,
-                              index,
+                              id,
                               'weight',
                               e.target.value
                             )
@@ -206,6 +135,7 @@ function WorkoutLog() {
               </div>
 
               <button
+                disabled={saving}
                 onClick={() => completeWorkout(workout)}
                 className="mt-4 rounded bg-green-600 px-4 py-2 font-medium"
               >

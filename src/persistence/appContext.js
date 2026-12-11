@@ -1,0 +1,37 @@
+import { createContext, useContext } from 'react'
+
+export const PersistenceContext = createContext(null)
+
+export function usePersistence() {
+  return useContext(PersistenceContext)
+}
+
+export function persistenceMessage(code) {
+  return {
+    'invalid-json': 'Saved workout data could not be read. Export a recovery copy before making changes.',
+    'invalid-state': 'Saved workout data has an unexpected structure. Export a recovery copy before making changes.',
+    'unsupported-version': 'This version of GymQuest cannot safely read the saved data. Use a compatible version or export a recovery copy.',
+    'storage-unavailable': 'Browser storage is unavailable. Enable site storage and try again.',
+    'read-failed': 'GymQuest could not read browser storage.',
+    'legacy-read-failed': 'GymQuest could not read the original workout data.',
+    'state-missing': 'Saved state is missing. Check site storage and export any available recovery data.',
+    'backup-failed': 'GymQuest could not verify a local backup. Migration did not proceed. Export a recovery copy and check available storage.',
+    'backup-conflict': 'The existing backup differs from the current legacy data. Export a recovery copy for review.',
+    'write-failed': 'GymQuest could not save the change. Check available browser storage and try again.',
+    'write-unverified': 'GymQuest could not confirm the save. Try again to check the result.',
+    'coordination-failed': 'GymQuest could not coordinate this operation. Close other GymQuest tabs and try again.',
+    'state-changed': 'Saved data changed. Review the latest state and try again.',
+    'legacy-changed': 'Original data changed. Review the refreshed migration preview before confirming.',
+    'recovery-review-required': 'Review the migration issues before confirming.',
+    'already-completed': 'This workout was already saved.',
+    'already-saved': 'This routine was already saved.',
+    'invalid-routine': 'Enter a routine name and select at least one valid exercise.',
+    'invalid-log': 'Enter positive whole sets and reps, and a weight of zero or more for every exercise you log.',
+    'empty-log': 'Log at least one exercise first.',
+    'invalid-completion': 'This workout could not be completed. Check the routine and entered values.',
+    'already-claimed': 'Weekly reward already claimed.',
+    'quest-incomplete': 'Complete three workouts this week before claiming the reward.',
+    'quest-period-changed': 'The quest period changed. Review the current quest before claiming.',
+    'no-export-data': 'There is no available workout data to export.',
+  }[code] ?? 'GymQuest could not finish this operation. Check your saved data and try again.'
+}

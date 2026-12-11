@@ -1,80 +1,68 @@
-function getWeekKey() {
-  const today = new Date()
-
+function getWeekKey(today) {
   const year = today.getFullYear()
-
-  const firstDayOfYear = new Date(year, 0, 1)
-  const pastDaysOfYear =
-    (today - firstDayOfYear) / (1000 * 60 * 60 * 24)
-
-  const weekNumber = Math.ceil((pastDaysOfYear + firstDayOfYear.getDay() + 1) / 7)
-
-  return `${year}-W${weekNumber}`
+  const firstDay = new Date(year, 0, 1)
+  const days = (today - firstDay) / 86400000
+  return `${year}-W${Math.ceil((days + firstDay.getDay() + 1) / 7)}`
 }
 
-export function getThisWeekCompletedWorkouts() {
-  const completedWorkouts =
-    JSON.parse(localStorage.getItem('completedWorkouts')) || []
-
-  const today = new Date()
-  const startOfWeek = new Date(today)
-
-  startOfWeek.setDate(today.getDate() - today.getDay())
-  startOfWeek.setHours(0, 0, 0, 0)
-
-  return completedWorkouts.filter((workout) => {
-    const workoutDate = new Date(workout.date)
-    return workoutDate >= startOfWeek
-  })
-}
-
-export function getWeeklyQuestProgress() {
-  const weeklyWorkouts = getThisWeekCompletedWorkouts()
-
+export function getWeeklyQuestProgress(state, today = new Date()) {
+  const start = new Date(today)
+  start.setDate(today.getDate() - today.getDay())
+  start.setHours(0, 0, 0, 0)
+  const current = state.completedSessions.filter(session => new Date(session.completedAt) >= start).length
   const target = 3
-  const current = weeklyWorkouts.length
-  const completed = current >= target
-
-  const weekKey = getWeekKey()
-  const alreadyClaimed = localStorage.getItem(`weeklyClaim-${weekKey}`)
-
+  const periodId = getWeekKey(today)
+  const claimed = state.progression.rewardClaims.some(claim =>
+    claim.questId === 'weekly-training' && claim.periodId === periodId)
   return {
     title: 'Weekly Training Quest',
     description: 'Complete 3 workouts this week.',
-    current,
-    target,
-    completed,
-    claimed: !!alreadyClaimed,
+    periodId, current, target, completed: current >= target, claimed,
     progressPercent: Math.min((current / target) * 100, 100),
     rewardXP: 100,
   }
 }
 
-export function claimWeeklyQuestReward() {
-  const quest = getWeeklyQuestProgress()
-
-  if (!quest.completed) {
-    return {
-      success: false,
-      message: 'Weekly quest is not completed yet.',
-    }
+export function prepareWeeklyClaim(state, expectedPeriod, today) {
+  const quest = getWeeklyQuestProgress(state, today)
+  if (quest.periodId !== expectedPeriod) return { ok: false, code: 'quest-period-changed' }
+  if (quest.claimed) return { ok: false, code: 'already-claimed' }
+  if (!quest.completed) return { ok: false, code: 'quest-incomplete' }
+  const claim = {
+    id: `weekly:${quest.periodId}`, questId: 'weekly-training', periodId: quest.periodId,
+    claimedAt: today.toISOString(), xpAwarded: quest.rewardXP,
   }
-
-  if (quest.claimed) {
-    return {
-      success: false,
-      message: 'Reward already claimed this week.',
-    }
-  }
-
-  const currentXP = Number(localStorage.getItem('xp')) || 0
-  localStorage.setItem('xp', currentXP + quest.rewardXP)
-
-  const weekKey = getWeekKey()
-  localStorage.setItem(`weeklyClaim-${weekKey}`, 'true')
-
   return {
-    success: true,
-    message: `Weekly quest reward claimed! +${quest.rewardXP} XP`,
+    ok: true, claim,
+    state: {
+      ...state,
+      progression: {
+        ...state.progression,
+        xp: state.progression.xp + quest.rewardXP,
+        rewardClaims: [...state.progression.rewardClaims, claim],
+      },
+    },
+  }
+}
+
+export function legacyStreak(progression, today) {
+  const last = progression.lastWorkoutDay
+  const lastWorkoutDay = [
+    today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0'),
+  ].join('-')
+  const previous = new Date(`${last}T00:00:00`)
+  const midnight = new Date(`${lastWorkoutDay}T00:00:00`)
+  const difference = (midnight - previous) / 86400000
+  const streak = !last || difference > 1 ? 1 : progression.streak + Number(difference === 1)
+  return { ...progression, lastWorkoutDay, streak }
+}
+
+export function achievementEligibility(state) {
+  const { xp, streak } = state.progression
+  const count = state.completedSessions.length
+  const exercises = state.completedSessions.reduce((sum, session) => sum + (session.exercisesCompleted ?? 0), 0)
+  return {
+    first: count >= 1, levelFive: Math.floor(xp / 100) + 1 >= 5,
+    streakSeven: streak >= 7, exercisesHundred: exercises >= 100, questsTen: count >= 10,
   }
 }

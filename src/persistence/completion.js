@@ -1,6 +1,6 @@
 import {
   isCount, isId, isInstant, isObject, observationMetrics, recordedEntriesAreValid,
-  sessionIsValid, validateState,
+  aggregateEntriesAreValid, sessionIsValid, validateState,
 } from './model.js'
 
 export function createEntityId() {
@@ -26,8 +26,10 @@ export function prepareCompletion(state, proposal) {
   }
 
   const active = state.activeSession
-  if (active && active.id !== proposal.id) return { ok: false, code: 'active-session-mismatch' }
-  if (!recordedEntriesAreValid(proposal.entries) || !proposal.entries.length ||
+  const aggregate = proposal.source === 'logged-aggregate'
+  if (active && (aggregate || active.id !== proposal.id)) return { ok: false, code: 'active-session-mismatch' }
+  const entriesValid = aggregate ? aggregateEntriesAreValid(proposal.entries) : recordedEntriesAreValid(proposal.entries)
+  if (!entriesValid || !proposal.entries.length ||
       !isCount(proposal.totalExercises) || proposal.totalExercises < proposal.entries.length ||
       !isInstant(proposal.completedAt)) return { ok: false, code: 'invalid-completion' }
   if (active && (proposal.completedAt < active.updatedAt ||
@@ -49,7 +51,7 @@ export function prepareCompletion(state, proposal) {
   const metrics = entries.map(entry => observationMetrics(entry.observation))
   const session = {
     id: proposal.id,
-    source: 'recorded',
+    source: aggregate ? 'logged-aggregate' : 'recorded',
     routineName: active ? active.routineName : proposal.routineName,
     completedAt: proposal.completedAt,
     totalExercises: proposal.totalExercises,

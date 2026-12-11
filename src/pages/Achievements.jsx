@@ -1,52 +1,35 @@
-import { useEffect, useState } from 'react'
+import { usePersistence } from '../persistence/appContext.js'
+import { achievementEligibility } from '../utils/questUtils.js'
 
 function Achievements() {
-  const [xp, setXp] = useState(0)
-  const [streak, setStreak] = useState(0)
-  const [completedWorkouts, setCompletedWorkouts] = useState([])
-
-  useEffect(() => {
-    setXp(Number(localStorage.getItem('xp')) || 0)
-    setStreak(Number(localStorage.getItem('streak')) || 0)
-
-    const savedCompleted =
-      JSON.parse(localStorage.getItem('completedWorkouts')) || []
-
-    setCompletedWorkouts(savedCompleted)
-  }, [])
-
-  const level = Math.floor(xp / 100) + 1
-  const totalWorkouts = completedWorkouts.length
-  const totalExercises = completedWorkouts.reduce(
-    (sum, workout) => sum + workout.exercisesCompleted,
-    0
-  )
+  const { view } = usePersistence()
+  const eligible = achievementEligibility(view.state)
 
   const achievements = [
     {
       title: 'First Quest',
       description: 'Complete your first workout.',
-      unlocked: totalWorkouts >= 1,
+      unlocked: eligible.first,
     },
     {
       title: 'Level 5 Reached',
       description: 'Reach level 5.',
-      unlocked: level >= 5,
+      unlocked: eligible.levelFive,
     },
     {
       title: '7-Day Streak',
       description: 'Maintain a 7-day workout streak.',
-      unlocked: streak >= 7,
+      unlocked: eligible.streakSeven,
     },
     {
       title: '100 Exercises Completed',
       description: 'Complete 100 exercises across all workouts.',
-      unlocked: totalExercises >= 100,
+      unlocked: eligible.exercisesHundred,
     },
     {
       title: 'Quest Grinder',
       description: 'Complete 10 workouts.',
-      unlocked: totalWorkouts >= 10,
+      unlocked: eligible.questsTen,
     },
   ]
 

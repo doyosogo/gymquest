@@ -1,19 +1,8 @@
-import { useEffect, useState } from 'react'
+import { usePersistence } from '../persistence/appContext.js'
 
 function PersonalRecords() {
-  const [records, setRecords] = useState([])
-
-  useEffect(() => {
-    const saved =
-      JSON.parse(localStorage.getItem('personalRecords')) || {}
-
-    const recordsArray = Object.values(saved)
-
-    // sort by strongest lifts first
-    recordsArray.sort((a, b) => b.bestWeight - a.bestWeight)
-
-    setRecords(recordsArray)
-  }, [])
+  const { view } = usePersistence()
+  const records = [...view.state.progression.personalRecords].sort((a, b) => b.bestWeightKg - a.bestWeightKg)
 
   return (
     <div>
@@ -27,26 +16,28 @@ function PersonalRecords() {
         <div className="grid gap-4">
           {records.map((record) => (
             <div
-              key={record.name}
+              key={record.id}
               className="rounded-xl border border-yellow-500/30 bg-yellow-900/20 p-5"
             >
               <h2 className="text-xl font-bold capitalize">
-                🏆 {record.name}
+                🏆 {record.exercise.name}
               </h2>
 
               <p className="mt-1 text-slate-400 capitalize">
-                {record.target} • {record.equipment}
+                {record.exercise.target} • {record.exercise.equipment}
               </p>
+
+              {record.legacyNameKey !== undefined && <p className="mt-1 text-sm text-slate-400">Legacy record · exercise identity unconfirmed</p>}
 
               <div className="mt-4 grid gap-2 md:grid-cols-2">
                 <p>
-                  <span className="font-semibold">Best Weight:</span>{' '}
-                  {record.bestWeight} kg
+                  <span className="font-semibold">Best Weight (recorded):</span>{' '}
+                  {record.bestWeightKg} kg
                 </p>
 
                 <p>
                   <span className="font-semibold">Best Volume:</span>{' '}
-                  {record.bestVolume}
+                  {record.bestVolumeKg}
                 </p>
               </div>
             </div>

@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { searchExercises } from '../utils/exerciseApi'
+import { usePersistence, persistenceMessage } from '../persistence/appContext.js'
+import { createEntityId } from '../persistence/completion.js'
 import ExerciseModal from '../components/ExerciseModal'
 
 function CreateWorkout() {
@@ -9,6 +11,12 @@ function CreateWorkout() {
   const [searchResults, setSearchResults] = useState([])
   const [loading, setLoading] = useState(false)
   const [selectedExercise, setSelectedExercise] = useState(null)
+
+  const { view, store } = usePersistence()
+  const attempt = useRef(null)
+  const pending = useRef(false)
+  const [saving, setSaving] = useState(false)
+  const [feedback, setFeedback] = useState(null)
 
   async function handleSearch() {
     if (!searchTerm) return
@@ -31,21 +39,20 @@ function CreateWorkout() {
     setSearchTerm('')
   }
 
-  function saveWorkout() {
-    if (!workoutName || exercises.length === 0) return
-
-    const newWorkout = {
-      id: Date.now(),
-      name: workoutName,
-      exercises,
+  async function saveWorkout() {
+    if (pending.current) return
+    pending.current = true
+    setSaving(true)
+    attempt.current ??= createEntityId()
+    const result = await store.saveRoutine(view.revision, { id: attempt.current, name: workoutName, exercises })
+    setFeedback(result.ok ? { ok: true, text: 'Workout saved.' } : { ok: false, text: persistenceMessage(result.code) })
+    if (result.ok || result.code === 'already-saved') {
+      attempt.current = null
+      setWorkoutName('')
+      setExercises([])
     }
-
-    const existing = JSON.parse(localStorage.getItem('workouts')) || []
-    localStorage.setItem('workouts', JSON.stringify([...existing, newWorkout]))
-
-    setWorkoutName('')
-    setExercises([])
-    alert('Workout saved ✅')
+    pending.current = false
+    setSaving(false)
   }
 
   return (
@@ -55,6 +62,7 @@ function CreateWorkout() {
       <input
         type="text"
         placeholder="Workout name (e.g. Chest + Arms Day)"
+        disabled={saving}
         value={workoutName}
         onChange={(e) => setWorkoutName(e.target.value)}
         className="mb-4 w-full rounded bg-slate-800 p-2"
@@ -100,6 +108,7 @@ function CreateWorkout() {
                 </button>
 
                 <button
+                  disabled={saving}
                   onClick={() => addExercise(exercise)}
                   className="rounded bg-green-600 px-3 py-1 text-sm"
                 >
@@ -122,11 +131,14 @@ function CreateWorkout() {
       </ul>
 
       <button
+        disabled={saving}
         onClick={saveWorkout}
         className="rounded bg-green-600 px-6 py-2 font-medium"
       >
-        Save Workout
+        {saving ? 'Saving…' : 'Save Workout'}
       </button>
+
+      {feedback && <p className="mt-3" role={feedback.ok ? 'status' : 'alert'}>{feedback.text}</p>}
 
       <ExerciseModal
         exercise={selectedExercise}

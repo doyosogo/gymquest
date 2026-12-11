@@ -71,10 +71,15 @@ function legacyAlias(value, path, note) {
   return {}
 }
 
-function snapshotExercise(exercise) {
+export function snapshotExercise(exercise, withProvider = false) {
   const snapshot = { name: exercise.name }
   if (isText(exercise.target)) snapshot.target = exercise.target
   if (isText(exercise.equipment)) snapshot.equipment = exercise.equipment
+  if (withProvider && (isText(exercise.id) || isCount(exercise.id))) {
+    snapshot.providerId = String(exercise.id)
+    snapshot.exerciseId = 'exercisedb:' + Array.from(snapshot.providerId, character =>
+      character.codePointAt(0).toString(16)).join('.')
+  }
   return snapshot
 }
 
@@ -93,15 +98,8 @@ function migrateRoutine(row, index, note) {
       return []
     }
 
-    const snapshot = snapshotExercise(exercise)
-    if (isText(exercise.id) || isCount(exercise.id)) {
-      snapshot.providerId = String(exercise.id)
-      // Hex code points keep arbitrary provider IDs distinct and valid as internal identifiers.
-      snapshot.exerciseId = 'exercisedb:' + Array.from(snapshot.providerId, character =>
-        character.codePointAt(0).toString(16)).join('.')
-    } else {
-      note(entryPath, 'unresolved-exercise-identity', 'info')
-    }
+    const snapshot = snapshotExercise(exercise, true)
+    if (!snapshot.exerciseId) note(entryPath, 'unresolved-exercise-identity', 'info')
 
     return [{ id: `${id}:entry:${position}`, exercise: snapshot, catalog: exercise }]
   })
