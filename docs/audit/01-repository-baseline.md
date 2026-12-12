@@ -1,5 +1,7 @@
 # GymQuest repository baseline
 
+This is a historical Milestone 01 snapshot. See [current security and exercise integration](../architecture/security.md) for the Milestone 04 changes.
+
 ## Repository and tooling
 
 Audited `/Users/godoysignature/Desktop/SE_Projects/gymquest` on macOS. Branch `main` tracked `origin/main` with no ahead/behind marker in local Git status. HEAD `c82f581e4481b5de796d4010486d9767ef2358a2` (2026-05-31, Initial GymQuest MVP) was the only commit in the inspected history. Sanitised remote `origin` is `https://github.com/doyosogo/gymquest.git`. No remote fetch was needed. The opening worktree had no tracked changes and two untracked concept PNGs under `docs/design-references/`. There was no root `AGENTS.md` before the audit.

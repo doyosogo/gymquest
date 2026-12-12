@@ -9,8 +9,8 @@ I built this project to improve my React skills while creating something that I 
 ## Features
 
 - Create custom workout plans
-- Search exercises using the ExerciseDB API
-- View exercise details and demonstration GIFs
+- Search 35 bundled exercises by name or alias
+- View exercise details and text instructions
 - Log workouts with sets, reps, and weight
 - Earn XP for completed workouts
 - Level system with progression tracking
@@ -33,9 +33,9 @@ I built this project to improve my React skills while creating something that I 
 - Framer Motion
 - Recharts
 
-### API
+### Exercise catalog
 
-- ExerciseDB API (RapidAPI)
+The bundled starter catalog covers common chest, back, shoulder, leg, arm and core movements. Search runs locally once the app has loaded. Exercise details use original text instructions and require no external media.
 
 ### Storage
 
@@ -43,7 +43,7 @@ I built this project to improve my React skills while creating something that I 
 
 ## How It Works
 
-1. Create a workout plan using exercises from the ExerciseDB API.
+1. Create a workout plan using exercises from the bundled starter catalog.
 2. Complete your workout and log sets, reps, and weight.
 3. Earn XP based on completed exercises.
 4. Level up your profile and improve your streak.
@@ -51,6 +51,8 @@ I built this project to improve my React skills while creating something that I 
 6. Track personal records, workout history, and training insights.
 
 ## Screenshots
+
+These original MVP screenshots show the earlier interface. The current exercise catalog and text instructions are shown in the [Milestone 04 screenshots](docs/screenshots/milestone-04/).
 
 ### Home Page
 
@@ -85,14 +87,10 @@ I built this project to improve my React skills while creating something that I 
 ```bash
 git clone <repository-url>
 cd gymquest
-npm install
+npm ci
 ```
 
-Create a `.env` file:
-
-```env
-VITE_RAPIDAPI_KEY=your_api_key_here
-```
+GymQuest starts without an environment file, API key or subscription.
 
 Run:
 

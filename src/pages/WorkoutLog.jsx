@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import ExerciseModal from '../components/ExerciseModal.jsx'
 import { usePersistence, persistenceMessage } from '../persistence/appContext.js'
 import { createEntityId } from '../persistence/completion.js'
 
@@ -7,6 +8,7 @@ function WorkoutLog() {
   const workouts = view.state.routines
   const [exerciseLogs, setExerciseLogs] = useState({})
   const [feedback, setFeedback] = useState(null)
+  const [selectedExercise, setSelectedExercise] = useState(null)
   const [saving, setSaving] = useState(false)
   const pending = useRef(false)
   const attempts = useRef(new Map())
@@ -64,14 +66,17 @@ function WorkoutLog() {
               <h2 className="text-xl font-bold">{workout.name}</h2>
 
               <div className="mt-4 grid gap-4">
-                {workout.entries.map(({ id, exercise }) => {
+                {workout.entries.map(({ id, exercise, catalog }) => {
                   const log = exerciseLogs[workout.id]?.[id]
 
                   return (
                     <div key={id} className="rounded-lg bg-slate-800 p-4">
-                      <h3 className="font-semibold capitalize">
-                        {exercise.name}
-                      </h3>
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="font-semibold capitalize">{exercise.name}</h3>
+                        <button type="button" aria-label={`Details for ${exercise.name}`}
+                          onClick={() => setSelectedExercise({ ...catalog, ...exercise })}
+                          className="rounded bg-slate-700 px-3 py-1 text-sm">More Info</button>
+                      </div>
 
                       <p className="text-sm capitalize text-slate-400">
                         {exercise.target} • {exercise.equipment}
@@ -145,6 +150,7 @@ function WorkoutLog() {
           ))}
         </div>
       )}
+      {selectedExercise && <ExerciseModal exercise={selectedExercise} onClose={() => setSelectedExercise(null)} />}
     </div>
   )
 }

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { searchExercises } from '../utils/exerciseApi'
+import { searchExercises } from '../data/exercises.js'
 import { usePersistence, persistenceMessage } from '../persistence/appContext.js'
 import { createEntityId } from '../persistence/completion.js'
 import ExerciseModal from '../components/ExerciseModal'
@@ -9,7 +9,7 @@ function CreateWorkout() {
   const [exercises, setExercises] = useState([])
   const [searchTerm, setSearchTerm] = useState('')
   const [searchResults, setSearchResults] = useState([])
-  const [loading, setLoading] = useState(false)
+  const [submittedQuery, setSubmittedQuery] = useState(null)
   const [selectedExercise, setSelectedExercise] = useState(null)
 
   const { view, store } = usePersistence()
@@ -18,25 +18,17 @@ function CreateWorkout() {
   const [saving, setSaving] = useState(false)
   const [feedback, setFeedback] = useState(null)
 
-  async function handleSearch() {
-    if (!searchTerm) return
-
-    try {
-      setLoading(true)
-      const results = await searchExercises(searchTerm)
-      setSearchResults(results.slice(0, 8))
-    } catch (error) {
-      alert('Could not fetch exercises. Check your API key later.')
-      console.error(error)
-    } finally {
-      setLoading(false)
-    }
+  function handleSearch(event) {
+    event.preventDefault()
+    setSubmittedQuery(searchTerm.trim())
+    setSearchResults(searchExercises(searchTerm))
   }
 
   function addExercise(exercise) {
     setExercises([...exercises, exercise])
     setSearchResults([])
     setSearchTerm('')
+    setSubmittedQuery(null)
   }
 
   async function saveWorkout() {
@@ -68,22 +60,28 @@ function CreateWorkout() {
         className="mb-4 w-full rounded bg-slate-800 p-2"
       />
 
-      <div className="mb-4 flex gap-2">
+      <form className="mb-4 flex gap-2" onSubmit={handleSearch}>
         <input
           type="text"
           placeholder="Search exercise (e.g. bench press)"
+          aria-label="Search exercises"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           className="flex-1 rounded bg-slate-800 p-2"
         />
 
         <button
-          onClick={handleSearch}
+          type="submit"
           className="rounded bg-blue-600 px-4 font-medium"
         >
-          {loading ? 'Searching...' : 'Search'}
+          Search
         </button>
-      </div>
+      </form>
+      {submittedQuery !== null && !searchResults.length && (
+        <p role="status" className="mb-4 text-slate-300">
+          {submittedQuery ? 'No exercises found. Try a shorter name or another exercise.' : 'Enter an exercise name to search the starter catalog.'}
+        </p>
+      )}
 
       {searchResults.length > 0 && (
         <div className="mb-6 grid gap-3">
@@ -140,10 +138,7 @@ function CreateWorkout() {
 
       {feedback && <p className="mt-3" role={feedback.ok ? 'status' : 'alert'}>{feedback.text}</p>}
 
-      <ExerciseModal
-        exercise={selectedExercise}
-        onClose={() => setSelectedExercise(null)}
-      />
+      {selectedExercise && <ExerciseModal exercise={selectedExercise} onClose={() => setSelectedExercise(null)} />}
     </div>
   )
 }

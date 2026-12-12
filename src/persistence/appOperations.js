@@ -11,9 +11,12 @@ export function prepareRoutine(state, id, name, exercises) {
   }
   const routine = {
     id, name: name.trim(),
-    entries: exercises.map((exercise, index) => ({
-      id: `${id}:entry:${index}`, exercise: snapshotExercise(exercise, true), catalog: exercise,
-    })),
+    entries: exercises.map((exercise, index) => {
+      const local = typeof exercise.id === 'string' && /^local:[a-z0-9-]+$/.test(exercise.id)
+      const snapshot = snapshotExercise(exercise, !local)
+      if (local) snapshot.exerciseId = exercise.id
+      return { id: `${id}:entry:${index}`, exercise: snapshot, catalog: exercise }
+    }),
   }
   if (!routineIsValid(routine)) return { ok: false, code: 'invalid-routine' }
   return { ok: true, state: { ...state, routines: [...state.routines, routine] } }

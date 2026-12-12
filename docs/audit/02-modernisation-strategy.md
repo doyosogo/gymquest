@@ -1,5 +1,7 @@
 # GymQuest modernisation strategy
 
+This document records the original roadmap. Milestone 04 implemented the [credential-free starter catalog and targeted security updates](../architecture/security.md).
+
 ## Architecture decision
 
 Recommend retaining the local-first React, Vite and React Router application. Introduce a versioned persistence boundary and a tested training domain before redesign. Keep the domain independent of storage so it can move later if evidence warrants it. Existing data is compact, there is no measured storage constraint, and the core plan → log → review journey works as a registration-free static app. A credential-free catalog or curated demo can remove the external dependency from that journey, subject to data licensing and director approval.

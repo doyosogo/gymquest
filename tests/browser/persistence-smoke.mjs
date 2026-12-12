@@ -7,10 +7,10 @@ const stateKey = 'gymquest:state:v1'
 const backupKey = 'gymquest:legacy-backup:v1'
 const preview = 'http://127.0.0.1:4177'
 const dev = 'http://127.0.0.1:4178'
-const output = resolve('docs/screenshots/milestone-03')
+const output = resolve('docs/screenshots/milestone-04')
 await mkdir(output, { recursive: true })
-await mkdir(resolve('.gymquest-m03-verify'), { recursive: true })
-const downloads = await mkdtemp(resolve('.gymquest-m03-verify/downloads-'))
+await mkdir(resolve('node_modules/.cache/gymquest-m04'), { recursive: true })
+const downloads = await mkdtemp(resolve('node_modules/.cache/gymquest-m04/downloads-'))
 
 const { webSocketDebuggerUrl } = await fetch('http://127.0.0.1:9227/json/version').then(result => result.json())
 const socket = new WebSocket(webSocketDebuggerUrl)
@@ -18,6 +18,7 @@ await new Promise(resolve => socket.addEventListener('open', resolve, { once: tr
 const pending = new Map()
 const contexts = []
 const exceptions = []
+const externalRequests = []
 let sequence = 0
 socket.onmessage = ({ data }) => {
   const message = JSON.parse(data)
@@ -26,6 +27,9 @@ socket.onmessage = ({ data }) => {
     pending.delete(message.id)
     if (message.error) reject(new Error(message.error.message))
     else resolve(message.result)
+  } else if (message.method === 'Network.requestWillBeSent') {
+    const url = new URL(message.params.request.url)
+    if (['http:', 'https:'].includes(url.protocol) && url.hostname !== '127.0.0.1') externalRequests.push(url.hostname)
   } else if (message.method === 'Runtime.exceptionThrown') {
     exceptions.push(message.params.exceptionDetails.exception?.className ?? message.params.exceptionDetails.text)
   }
@@ -84,10 +88,6 @@ async function tab(context, origin = preview, seed = {}, options = {}) {
         }
         return originalGet.call(this, key)
       }
-      const originalFetch = window.fetch
-      window.fetch = (input, ...args) => typeof input === 'string' && input.includes('rapidapi.com')
-        ? Promise.resolve(Response.json([{ id: 'demo-m03', name: 'synthetic press', target: 'chest', equipment: 'dumbbell' }]))
-        : originalFetch(input, ...args)
       if (${Boolean(options.unavailable)}) Object.defineProperty(window, 'localStorage', {
         get() { throw new DOMException('Synthetic storage restriction', 'SecurityError') },
       })
@@ -139,6 +139,7 @@ async function tab(context, origin = preview, seed = {}, options = {}) {
     },
     state: () => evaluate(`JSON.parse(localStorage.getItem('${stateKey}'))`),
     async shot(filename) {
+      await wait(450)
       const { data } = await command('Page.captureScreenshot', { format: 'png' })
       await writeFile(resolve(output, filename), Buffer.from(data, 'base64'))
     },
@@ -157,9 +158,16 @@ try {
   await fresh.route('/create-workout', 'Create Workout')
   assert.equal((await fresh.state()).completedSessions.length, 0)
   await fresh.fill('Workout name', 'Synthetic Strength Plan')
-  await fresh.fill('Search exercise', 'synthetic')
+  await fresh.fill('Search exercise', 'rdl')
   await fresh.click('Search')
-  await fresh.until(includes('More Info'))
+  await fresh.until('document.querySelector("h3")?.textContent === "Romanian deadlift"')
+  await fresh.shot('local-exercise-search.png')
+  await fresh.click('More Info')
+  await fresh.until('Boolean(document.querySelector("dialog[open]"))')
+  await fresh.until(includes('Move your hips back'))
+  assert.equal(await fresh.js('document.querySelector("dialog img, dialog video, dialog iframe")'), null)
+  await fresh.shot('local-exercise-instructions.png')
+  await fresh.click('Close')
   await fresh.click('Add')
   await fresh.click('Save Workout')
   await fresh.until(includes('Workout saved.'))
@@ -180,11 +188,14 @@ try {
 
   const oldContext = await newContext()
   const legacy = legacyValues()
+  const legacyRoutines = JSON.parse(legacy.workouts)
+  const fixtureMedia = 'https://exercisedb.p.rapidapi.com/image?rapidapi-key=synthetic-test-only'
+  legacyRoutines[0].exercises[0].gifUrl = fixtureMedia
+  legacy.workouts = JSON.stringify(legacyRoutines)
   const old = await tab(oldContext, preview, { ...legacy, unrelated: 'synthetic unrelated value' })
   await send('Browser.setDownloadBehavior', { behavior: 'allow', browserContextId: oldContext, downloadPath: downloads })
   await old.route('/history', 'Review your workout data')
   assert.equal(await old.state(), null)
-  await old.shot('legacy-migration-preview.png')
   await old.click('Export recovery copy')
   await old.until(includes('Backup download started.'))
   let backup
@@ -192,7 +203,9 @@ try {
     try { backup = JSON.parse(await readFile(resolve(downloads, 'gymquest-recovery.json'), 'utf8')) } catch { await wait(100) }
   }
   assert.equal(backup.format, 'gymquest-local-backup')
-  assert.deepEqual(backup.keys, legacy)
+  assert.deepEqual(Object.keys(backup.keys).sort(), Object.keys(legacy).sort())
+  assert.equal(JSON.stringify(backup).includes('synthetic-test-only'), false)
+  assert.equal(JSON.parse(backup.keys.workouts)[0].exercises[0].instructions[0], 'Pause briefly.')
   await old.click('Confirm migration')
   await old.until(includes('Workout History'))
   await old.until(includes('1440 kg'))
@@ -201,13 +214,27 @@ try {
   await old.link('Achievements', 'Achievements')
   await old.until(includes('7-Day Streak'))
   await old.link('Log', 'Workout Log')
+  await old.click('More Info')
+  await old.until(includes('Pause briefly.'))
+  assert.equal(await old.js('document.querySelector("dialog img, dialog video, dialog iframe")'), null)
+  await old.shot('legacy-exercise-details.png')
+  await old.click('Close')
   await log(old, '10')
   await old.click('Complete Quest')
   await old.until(includes('Quest completed! +10 XP'))
-  await old.reload('Workout Log')
+  await old.link('Create', 'Create Workout')
+  await old.fill('Workout name', 'New local plan')
+  await old.fill('Search exercise', 'rdl')
+  await old.click('Search')
+  await old.until('document.querySelector("h3")?.textContent === "Romanian deadlift"')
+  await old.click('Add')
+  await old.click('Save Workout')
+  await old.until(includes('Workout saved.'))
+  await old.reload('Create Workout')
   const combined = await old.state()
   assert.deepEqual(combined.completedSessions.slice(0, 2), originalHistory)
   assert.equal(combined.completedSessions.length, 3)
+  assert.equal(combined.routines.at(-1).entries[0].exercise.exerciseId, 'local:romanian-deadlift')
   assert.equal(combined.progression.xp, 230)
   assert.deepEqual(await old.js(`Object.fromEntries(Object.keys(${JSON.stringify(legacy)}).map(k => [k, localStorage.getItem(k)]))`), legacy)
   assert.deepEqual(await old.js(`JSON.parse(localStorage.getItem('${backupKey}')).raw`), legacy)
@@ -216,11 +243,9 @@ try {
   const broken = await tab(await newContext(), preview, { [stateKey]: '{broken' })
   await broken.route('/dashboard', 'Workout data recovery')
   await broken.until(includes('Saved workout data could not be read'))
-  await broken.shot('corrupted-state-recovery.png')
   assert.equal(await broken.js(`localStorage.getItem('${stateKey}')`), '{broken')
   const future = await tab(await newContext(), preview, { [stateKey]: '{"schemaVersion":9}' })
   await future.route('/dashboard', 'cannot safely read the saved data')
-  await future.shot('unsupported-version-recovery.png')
   assert.deepEqual(await future.js('window.testWrites'), [])
   const unavailable = await tab(await newContext(), preview, {}, { unavailable: true })
   await unavailable.route('/dashboard', 'Browser storage is unavailable')
@@ -228,7 +253,6 @@ try {
   await malformed.route('/history', 'Review your workout data')
   await malformed.until(includes('invalid json'))
   assert.equal(await malformed.js('[...document.querySelectorAll("button")].find(b => b.innerText === "Confirm migration").disabled'), true)
-  await malformed.shot('malformed-legacy-review.png')
   const migrationFailure = await tab(await newContext(), preview, legacy)
   await migrationFailure.route('/history', 'Review your workout data')
   await migrationFailure.js(`window.testFailKey = '${backupKey}'`)
@@ -292,6 +316,8 @@ try {
   await strict.route('/dashboard', 'No quests completed yet.')
   assert.deepEqual(await strict.js('window.testWrites'), [stateKey])
   assert.deepEqual(exceptions, [])
+  assert.deepEqual(externalRequests, [])
+  console.log('PASS zero external HTTP(S) requests across exercised routes')
   console.log('PASS React StrictMode: exactly one initialisation write in Vite development mode')
 } finally {
   for (const browserContextId of contexts) await send('Target.disposeBrowserContext', { browserContextId })

@@ -1,3 +1,4 @@
+import { redactRecoveryValue } from '../utils/recoveryPrivacy.js'
 import { BACKUP_KEY, emptyState } from './model.js'
 import { LEGACY_KEYS } from './migration.js'
 import { createPersistence } from './repository.js'
@@ -116,6 +117,7 @@ export function createAppStore({ storage, locks, now = () => new Date() } = {}) 
   function exportBackup() {
     const keys = Object.create(null)
     let partial = false
+    let redacted = false
     try {
       for (let index = 0; index < storage.length; index++) {
         const key = storage.key(index)
@@ -123,7 +125,10 @@ export function createAppStore({ storage, locks, now = () => new Date() } = {}) 
             /^gymquest:state:v\d+$/.test(key) || key?.startsWith('weeklyClaim-')) {
           try {
             const raw = storage.getItem(key)
-            if (typeof raw === 'string') keys[key] = raw
+            if (typeof raw === 'string') {
+              keys[key] = redactRecoveryValue(raw)
+              redacted ||= keys[key] !== raw
+            }
           } catch {
             partial = true
           }
@@ -134,7 +139,7 @@ export function createAppStore({ storage, locks, now = () => new Date() } = {}) 
     }
     if (!Object.keys(keys).length) return fail(partial ? 'read-failed' : 'no-export-data')
     return {
-      ok: true, partial,
+      ok: true, partial, redacted,
       data: { format: 'gymquest-local-backup', schemaVersion: 1, exportedAt: now().toISOString(), keys },
     }
   }

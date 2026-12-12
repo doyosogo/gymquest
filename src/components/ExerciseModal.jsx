@@ -1,51 +1,51 @@
-const API_KEY = import.meta.env.VITE_RAPIDAPI_KEY
+import { useEffect, useId, useRef } from 'react'
+import { exerciseDetailText as detailText } from '../utils/recoveryPrivacy.js'
 
 function ExerciseModal({ exercise, onClose }) {
-  if (!exercise) return null
+  const dialog = useRef(null)
+  const titleId = useId()
 
-  const imageUrl = `https://exercisedb.p.rapidapi.com/image?exerciseId=${exercise.id}&resolution=360&rapidapi-key=${API_KEY}`
+  useEffect(() => {
+    const element = dialog.current
+    element.showModal()
+    return () => element.close()
+  }, [])
+
+  const fields = [
+    ['Primary muscle', exercise.target],
+    ['Body part', exercise.bodyPart],
+    ['Equipment', exercise.equipment],
+    ['Movement', exercise.movement],
+    ['Secondary muscles', Array.isArray(exercise.secondaryMuscles)
+      ? exercise.secondaryMuscles.map(detailText).filter(Boolean).join(', ') : ''],
+  ].map(([label, value]) => [label, detailText(value)]).filter(([, value]) => value)
+  const instructions = Array.isArray(exercise.instructions)
+    ? exercise.instructions.map(detailText).filter(Boolean) : []
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4">
-      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-6">
-        <div className="mb-4 flex items-start justify-between gap-4">
-          <div>
-            <h2 className="text-2xl font-bold capitalize">{exercise.name}</h2>
-            <p className="mt-1 capitalize text-slate-400">
-              {exercise.target} • {exercise.equipment}
-            </p>
-          </div>
-
-          <button onClick={onClose} className="rounded bg-slate-800 px-3 py-1 text-sm">
-            Close
-          </button>
-        </div>
-
-        <img
-          src={imageUrl}
-          alt={exercise.name}
-          className="mx-auto mb-5 max-h-80 rounded-xl bg-white"
-        />
-
-        <div className="grid gap-3 text-sm">
-          <p><span className="font-semibold">Target muscle:</span> <span className="capitalize">{exercise.target}</span></p>
-          <p><span className="font-semibold">Body part:</span> <span className="capitalize">{exercise.bodyPart}</span></p>
-          <p><span className="font-semibold">Equipment:</span> <span className="capitalize">{exercise.equipment}</span></p>
-          <p><span className="font-semibold">Secondary muscles:</span> <span className="capitalize">{exercise.secondaryMuscles?.join(', ')}</span></p>
-        </div>
-
-        {exercise.instructions?.length > 0 && (
-          <div className="mt-5">
-            <h3 className="mb-2 text-lg font-bold">Instructions</h3>
-            <ol className="list-decimal space-y-2 pl-5 text-slate-300">
-              {exercise.instructions.map((step, index) => (
-                <li key={index}>{step}</li>
-              ))}
-            </ol>
-          </div>
-        )}
+    <dialog ref={dialog} aria-labelledby={titleId}
+      onCancel={event => { event.preventDefault(); onClose() }}
+      className="m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl rounded-2xl border border-slate-700 bg-slate-900 p-6 text-white backdrop:bg-black/70">
+      <div className="mb-4 flex items-start justify-between gap-4">
+        <h2 id={titleId} className="text-2xl font-bold">{detailText(exercise.name) || 'Exercise details'}</h2>
+        <button type="button" onClick={onClose} className="rounded bg-slate-800 px-3 py-1 text-sm">
+          Close
+        </button>
       </div>
-    </div>
+      <dl className="grid gap-3 text-sm">
+        {fields.map(([label, value]) => (
+          <div key={label}><dt className="inline font-semibold">{label}: </dt><dd className="inline capitalize">{value}</dd></div>
+        ))}
+      </dl>
+      <section className="mt-5">
+        <h3 className="mb-2 text-lg font-bold">Instructions</h3>
+        {instructions.length ? (
+          <ol className="list-decimal space-y-2 pl-5 text-slate-300">
+            {instructions.map((step, index) => <li key={index}>{step}</li>)}
+          </ol>
+        ) : <p className="text-slate-300">No instructions are saved for this exercise.</p>}
+      </section>
+    </dialog>
   )
 }
 

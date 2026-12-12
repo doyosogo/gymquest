@@ -19,7 +19,11 @@ function ExportButton() {
     anchor.download = 'gymquest-recovery.json'
     anchor.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
-    setMessage(result.partial ? 'Export started. Some storage entries were unavailable.' : 'Backup download started.')
+    const details = [
+      result.partial && 'Some storage entries were unavailable.',
+      result.redacted && 'Recognised credentials were omitted from the export.',
+    ].filter(Boolean)
+    setMessage(['Backup download started.', ...details].join(' '))
   }
 
   return (
