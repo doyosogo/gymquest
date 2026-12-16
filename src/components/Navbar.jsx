@@ -1,25 +1,44 @@
-import { NavLink } from 'react-router-dom'
-import Brand from './Brand.jsx'
+import { ChartNoAxesColumnIncreasing, ClipboardList, Dumbbell, House, Trophy } from 'lucide-react'
+import { Link, NavLink, useLocation } from 'react-router-dom'
+import Icon from './ui/Icon.jsx'
 
-const links = [
-  ['/', 'Home'],
-  ['/dashboard', 'Dashboard'],
-  ['/create-workout', 'Create'],
-  ['/workout-log', 'Log'],
-  ['/records', 'Records'],
-  ['/achievements', 'Achievements'],
-  ['/history', 'History'],
+const destinations = [
+  { label: 'Dashboard', compactLabel: 'Home', path: '/', related: ['/dashboard'], icon: House },
+  { label: 'Workouts', path: '/workout-log', related: ['/history'], icon: Dumbbell },
+  { label: 'Plans', path: '/create-workout', icon: ClipboardList },
+  { label: 'Progress', path: '/records', icon: ChartNoAxesColumnIncreasing },
+  { label: 'Quests', path: '/achievements', icon: Trophy },
 ]
 
 export default function Navbar() {
+  const { pathname } = useLocation()
+
   return (
-    <nav aria-label="Main navigation" className="gq-nav">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 tablet:justify-between">
-        <NavLink to="/" end className="inline-flex min-h-11 items-center"><Brand /></NavLink>
-        <div className="flex flex-wrap gap-1">
-          {links.map(([path, label]) => <NavLink key={path} to={path} end className="gq-nav-link">{label}</NavLink>)}
-        </div>
-      </div>
+    <nav aria-label="Main navigation" className="gq-primary-nav">
+      {destinations.map(({ label, compactLabel, path, related, icon }) => {
+        const current = path === pathname || related?.includes(pathname)
+        const currentValue = pathname === '/history' && current ? 'location' : current ? 'page' : undefined
+        return (
+          <Link key={path} to={path} aria-current={currentValue} className="gq-destination">
+            <Icon as={icon} />
+            {compactLabel ? (
+              <>
+                <span className="hidden wide:inline">{label}</span>
+                <span className="wide:hidden">{compactLabel}</span>
+              </>
+            ) : <span>{label}</span>}
+          </Link>
+        )
+      })}
+    </nav>
+  )
+}
+
+export function WorkoutNavigation() {
+  return (
+    <nav aria-label="Workouts" className="gq-section-nav">
+      <NavLink to="/workout-log" end>Workout log</NavLink>
+      <NavLink to="/history" end>History</NavLink>
     </nav>
   )
 }

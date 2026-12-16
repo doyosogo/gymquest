@@ -72,10 +72,10 @@ function WorkoutLog() {
                   return (
                     <div key={id} className="rounded-lg bg-slate-800 p-4">
                       <div className="flex items-start justify-between gap-2">
-                        <h3 className="font-semibold capitalize">{exercise.name}</h3>
+                        <h3 className="min-w-0 font-semibold capitalize">{exercise.name}</h3>
                         <button type="button" aria-label={`Details for ${exercise.name}`}
                           onClick={() => setSelectedExercise({ ...catalog, ...exercise })}
-                          className="rounded bg-slate-700 px-3 py-1 text-sm">More Info</button>
+                          className="min-h-11 shrink-0 rounded bg-slate-700 px-3 py-1 text-sm">More Info</button>
                       </div>
 
                       <p className="text-sm capitalize text-slate-400">
@@ -97,7 +97,7 @@ function WorkoutLog() {
                               e.target.value
                             )
                           }
-                          className="rounded bg-slate-900 p-2"
+                          className="min-h-11 min-w-0 rounded bg-slate-900 p-2"
                         />
 
                         <input
@@ -114,7 +114,7 @@ function WorkoutLog() {
                               e.target.value
                             )
                           }
-                          className="rounded bg-slate-900 p-2"
+                          className="min-h-11 min-w-0 rounded bg-slate-900 p-2"
                         />
 
                         <input
@@ -131,7 +131,7 @@ function WorkoutLog() {
                               e.target.value
                             )
                           }
-                          className="rounded bg-slate-900 p-2"
+                          className="min-h-11 min-w-0 rounded bg-slate-900 p-2"
                         />
                       </div>
                     </div>
@@ -142,7 +142,7 @@ function WorkoutLog() {
               <button
                 disabled={saving}
                 onClick={() => completeWorkout(workout)}
-                className="mt-4 rounded bg-green-600 px-4 py-2 font-medium"
+                className="mt-4 min-h-12 rounded bg-green-600 px-4 py-2 font-medium"
               >
                 Complete Quest
               </button>

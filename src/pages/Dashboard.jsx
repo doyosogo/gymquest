@@ -83,7 +83,7 @@ function Dashboard() {
               initial={{ scale: 0.9 }}
               animate={{ scale: 1 }}
               transition={{ duration: 0.4 }}
-              className="flex h-24 w-24 items-center justify-center rounded-2xl border border-yellow-400/40 bg-yellow-500/10 text-5xl shadow-lg shadow-yellow-500/10"
+              className="flex h-14 w-14 shrink-0 items-center tablet:h-24 tablet:w-24 justify-center rounded-2xl border border-yellow-400/40 bg-yellow-500/10 text-3xl shadow-lg tablet:text-5xl shadow-yellow-500/10"
             >
               🏋️
             </motion.div>
@@ -258,7 +258,7 @@ function Dashboard() {
         {xpChartData.length === 0 ? (
           <p className="text-slate-400">No data yet.</p>
         ) : (
-          <div className="h-64">
+          <div className="gq-chart-frame h-64 min-w-0">
             <ResponsiveContainer>
               <BarChart data={xpChartData}>
                 <XAxis dataKey="name" stroke="#94a3b8" />
@@ -277,7 +277,7 @@ function Dashboard() {
         {volumeChartData.length === 0 ? (
           <p className="text-slate-400">No volume data yet.</p>
         ) : (
-          <div className="h-64">
+          <div className="gq-chart-frame h-64 min-w-0">
             <ResponsiveContainer>
               <BarChart data={volumeChartData}>
                 <XAxis dataKey="name" stroke="#94a3b8" />

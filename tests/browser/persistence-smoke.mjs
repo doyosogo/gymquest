@@ -7,10 +7,10 @@ const stateKey = 'gymquest:state:v1'
 const backupKey = 'gymquest:legacy-backup:v1'
 const preview = 'http://127.0.0.1:4177'
 const dev = 'http://127.0.0.1:4178'
-const output = resolve('docs/screenshots/milestone-05')
+const output = resolve('docs/screenshots/milestone-06')
 await mkdir(output, { recursive: true })
-await mkdir(resolve('node_modules/.cache/gymquest-m05'), { recursive: true })
-const downloads = await mkdtemp(resolve('node_modules/.cache/gymquest-m05/downloads-'))
+await mkdir(resolve('node_modules/.cache/gymquest-m06'), { recursive: true })
+const downloads = await mkdtemp(resolve('node_modules/.cache/gymquest-m06/downloads-'))
 
 const { webSocketDebuggerUrl } = await fetch('http://127.0.0.1:9227/json/version').then(result => result.json())
 const socket = new WebSocket(webSocketDebuggerUrl)
@@ -119,7 +119,7 @@ async function tab(context, origin = preview, seed = {}, options = {}) {
       await until(includes(text))
     },
     async link(text, heading) {
-      await evaluate(`[...document.querySelectorAll('nav a')].find(link => link.textContent.trim() === ${JSON.stringify(text)}).click()`)
+      await evaluate(`[...document.querySelectorAll('nav a')].find(link => link.innerText.trim() === ${JSON.stringify(text)}).click()`)
       await until(`[...document.querySelectorAll('h1')].some(heading => heading.textContent.trim() === ${JSON.stringify(heading)})`)
       await wait(400)
     },
@@ -147,13 +147,15 @@ async function tab(context, origin = preview, seed = {}, options = {}) {
   }
 }
 
-const sizes = [[1440, 900], [1280, 800], [768, 1024], [390, 844], [320, 568]]
+const sizes = [[1920, 1080], [1440, 900], [1280, 800], [1024, 768], [768, 1024], [390, 844], [320, 568]]
 
 async function resize(page, width, height) {
   await page.command('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 768 })
+  await wait(200)
   assert.equal(await page.js('innerWidth'), width)
   const [scrollWidth, clientWidth] = await page.js('[document.documentElement.scrollWidth, document.documentElement.clientWidth]')
   assert.ok(scrollWidth <= clientWidth, `Horizontal overflow at ${width} × ${height}: ${scrollWidth}`)
+  return { clientWidth, scrollWidth }
 }
 
 async function press(page, key, code) {
@@ -200,13 +202,16 @@ try {
   await fresh.fill('Search exercise', 'rdl')
   await fresh.click('Search')
   await fresh.until('document.querySelector("h3")?.textContent === "Romanian deadlift"')
-  for (const size of sizes) await resize(fresh, ...size)
+  for (const [width, height] of sizes) {
+    console.log('PLANS', width, height, JSON.stringify(await resize(fresh, width, height)))
+  }
   await resize(fresh, 1440, 900)
   await checkContrast(fresh)
   assert.equal(await fresh.js('document.querySelector("input[type=search]").labels[0].textContent'), 'Search exercises')
   assert.equal(await fresh.js('document.querySelector("button[type=submit]").type'), 'submit')
-  await fresh.shot('routine-search-desktop.png')
+  await fresh.shot('plans-shell-desktop.png')
   await resize(fresh, 390, 844)
+  await fresh.shot('plans-shell-mobile.png')
   await fresh.js('[...document.querySelectorAll("button")].find(button => button.textContent === "More Info").focus()')
   await press(fresh, 'Enter', 13)
   await fresh.until('Boolean(document.querySelector("dialog[open]"))')
@@ -218,7 +223,6 @@ try {
   await fresh.js('document.querySelector("input[type=search]").focus()')
   assert.equal(await fresh.js('document.activeElement.getAttribute("aria-label")'), 'Close')
   assert.equal(await fresh.js('document.getElementById(document.querySelector("dialog").getAttribute("aria-labelledby")).textContent'), 'Romanian deadlift')
-  await fresh.shot('exercise-dialog-mobile.png')
   await press(fresh, 'Escape', 27)
   await fresh.until('!document.querySelector("dialog[open]")')
   assert.equal(await fresh.js('document.activeElement.textContent'), 'More Info')
@@ -226,18 +230,119 @@ try {
   await fresh.click('Add')
   await fresh.click('Save Workout')
   await fresh.until(includes('Workout saved.'))
-  await fresh.link('Log', 'Workout Log')
+  await fresh.link('Workouts', 'Workout Log')
   await log(fresh, '25.5')
   await fresh.click('Complete Quest', true)
   await fresh.until(includes('Quest completed! +60 XP'))
   assert.equal((await fresh.state()).completedSessions.length, 1)
   await fresh.link('History', 'Workout History')
   await fresh.until(includes('612 kg'))
-  await fresh.link('Records', 'Personal Records')
+  await fresh.link('Progress', 'Personal Records')
   await fresh.until(includes('25.5 kg'))
   await fresh.link('Dashboard', 'Dashboard')
   await fresh.until(includes('60 / 100 XP'))
   await fresh.reload('60 / 100 XP')
+  await fresh.until('document.querySelectorAll(".recharts-surface").length >= 2')
+  assert.equal(await fresh.js(`document.querySelector("progress[aria-label='Progress to next level']").value`), 60)
+  for (const [width, height] of sizes) {
+    const measurement = await resize(fresh, width, height)
+    const shell = await fresh.js(`(() => {
+      const nav = document.querySelector('nav[aria-label="Main navigation"]')
+      const links = [...nav.querySelectorAll('a')]
+      const main = document.querySelector('main').getBoundingClientRect()
+      return {
+        position: getComputedStyle(nav).position,
+        sidebar: document.querySelector('header').getBoundingClientRect().width,
+        mainLeft: main.left,
+        bar: nav.getBoundingClientRect().height,
+        targetWidth: Math.min(...links.map(link => link.getBoundingClientRect().width)),
+        targetHeight: Math.min(...links.map(link => link.getBoundingClientRect().height)),
+        links: links.length,
+        active: links.filter(link => link.hasAttribute('aria-current')).length,
+      }
+    })()`)
+    assert.equal(shell.links, 5)
+    assert.equal(shell.active, 1)
+    assert.equal(shell.position, width >= 1280 ? 'static' : 'fixed')
+    assert.ok(shell.targetWidth >= 44 && shell.targetHeight >= 44)
+    if (width >= 1280) assert.equal(shell.sidebar, 240)
+    console.log('DASHBOARD', width, height, JSON.stringify({ ...measurement, ...shell }))
+    const capture = { 1440: 'dashboard-shell-desktop.png', 768: 'tablet-navigation.png',
+      390: 'dashboard-shell-mobile.png', 320: 'small-mobile-navigation.png' }[width]
+    if (capture) await fresh.shot(capture)
+  }
+  await resize(fresh, 1440, 520)
+  assert.equal(await fresh.js('getComputedStyle(document.querySelector("header")).position'), 'static')
+  await resize(fresh, 320, 568)
+  await fresh.link('Home', 'Dashboard')
+  assert.equal(await fresh.js('location.pathname'), '/')
+  await fresh.js(`document.querySelector("a[href='#main-content']").focus()`)
+  assert.equal(await fresh.js('getComputedStyle(document.activeElement).outlineStyle'), 'solid')
+  await press(fresh, 'Enter', 13)
+  assert.equal(await fresh.js('document.activeElement.id'), 'main-content')
+
+  await fresh.js('scrollTo(0, 500)')
+  await fresh.until('scrollY === 500')
+  await wait(100)
+  await fresh.link('Workouts', 'Workout Log')
+  assert.equal(await fresh.js('scrollY'), 0)
+  assert.equal(await fresh.js('document.activeElement.id'), 'main-content')
+  await resize(fresh, 390, 844)
+  await fresh.shot('workouts-shell-mobile.png')
+  await fresh.link('History', 'Workout History')
+  assert.equal(await fresh.js(`document.querySelector("nav[aria-label='Main navigation'] [aria-current]").innerText.trim()`), 'Workouts')
+  assert.equal(await fresh.js('document.querySelector("nav[aria-label=Workouts] [aria-current=page]").innerText.trim()'), 'History')
+  await fresh.js('history.back()')
+  await fresh.until('location.pathname === "/workout-log"')
+  await fresh.js('history.back()')
+  await fresh.until('location.pathname === "/" && scrollY === 500')
+  await fresh.js('history.forward()')
+  await fresh.until('location.pathname === "/workout-log" && scrollY === 0')
+
+  await resize(fresh, 320, 568)
+  const clearance = await fresh.js(`(() => {
+    window.scrollTo(0, document.documentElement.scrollHeight)
+    const action = [...document.querySelectorAll('button')].find(button => button.textContent.includes('Complete Quest'))
+    return document.querySelector('nav[aria-label="Main navigation"]').getBoundingClientRect().top - action.getBoundingClientRect().bottom
+  })()`)
+  assert.ok(clearance >= 16, `Final action overlaps bottom navigation: ${clearance}`)
+  console.log('SMALL MOBILE workout action clearance', clearance)
+
+  const normalDownloads = resolve(downloads, 'normal')
+  await mkdir(normalDownloads)
+  await send('Browser.setDownloadBehavior', { behavior: 'allow', browserContextId: freshContext, downloadPath: normalDownloads })
+  await fresh.js('scrollTo(0, 0)')
+  await fresh.click('Local data')
+  await fresh.until('Boolean(document.querySelector("dialog[open]"))')
+  await fresh.shot('data-management-mobile.png')
+  await fresh.click('Export recovery copy')
+  await fresh.until(includes('Backup download started.'))
+  let normalExport
+  for (let index = 0; index < 50 && !normalExport; index++) {
+    try { normalExport = JSON.parse(await readFile(resolve(normalDownloads, 'gymquest-recovery.json'), 'utf8')) } catch { await wait(100) }
+  }
+  assert.equal(normalExport.format, 'gymquest-local-backup')
+  assert.deepEqual(Object.keys(normalExport.keys), [stateKey])
+  await press(fresh, 'Escape', 27)
+  await fresh.until('!document.querySelector("dialog[open]")')
+  assert.equal(await fresh.js('document.activeElement.innerText.trim()'), 'Local data')
+  await fresh.click('Local data')
+  await fresh.until('Boolean(document.querySelector("dialog[open]"))')
+  await fresh.js('document.querySelector("dialog a[href=\'/welcome\']").click()')
+  await fresh.until('location.pathname === "/welcome" && !document.querySelector("dialog[open]")')
+  await fresh.link('Quests', 'Achievements')
+  await fresh.link('Plans', 'Create Workout')
+  await fresh.link('Progress', 'Personal Records')
+  for (const [path, heading] of [
+    ['/dashboard', 'Dashboard'], ['/create-workout', 'Create Workout'], ['/workout-log', 'Workout Log'],
+    ['/history', 'Workout History'], ['/records', 'Personal Records'], ['/achievements', 'Achievements'],
+    ['/welcome', 'Turn your workouts into RPG quests.'],
+  ]) {
+    await fresh.route(path, heading)
+    await resize(fresh, 320, 568)
+  }
+  await resize(fresh, 1440, 900)
+  console.log('PASS shell: navigation, bookmarks, history, scroll restoration, skip link, mobile clearance and normal backup')
   assert.deepEqual(await fresh.js('Object.keys(localStorage)'), [stateKey])
   console.log('PASS new user: routine, aggregate completion, double submission, history, records, dashboard, refresh')
 
@@ -250,6 +355,7 @@ try {
   const old = await tab(oldContext, preview, { ...legacy, unrelated: 'synthetic unrelated value' })
   await send('Browser.setDownloadBehavior', { behavior: 'allow', browserContextId: oldContext, downloadPath: downloads })
   await old.route('/history', 'Review your workout data')
+  assert.equal(await old.js('document.querySelector("nav[aria-label=\'Main navigation\']")'), null)
   assert.equal(await old.state(), null)
   await old.click('Export recovery copy')
   await old.until(includes('Backup download started.'))
@@ -266,18 +372,26 @@ try {
   await old.until(includes('1440 kg'))
   const originalHistory = (await old.state()).completedSessions
   assert.equal((await old.state()).progression.xp, 220)
-  await old.link('Achievements', 'Achievements')
+  await old.link('Quests', 'Achievements')
   await old.until(includes('7-Day Streak'))
-  await old.link('Log', 'Workout Log')
+  await old.link('Workouts', 'Workout Log')
+  await old.js(`(() => {
+    const data = JSON.parse(localStorage.getItem('${stateKey}'))
+    data.routines.at(-1).name = 'SyntheticRoutine'.repeat(12)
+    data.routines.at(-1).entries[0].exercise.name = 'SyntheticExercise'.repeat(12)
+    localStorage.setItem('${stateKey}', JSON.stringify(data))
+  })()`)
+  await old.reload('SyntheticRoutine')
+  console.log('LONG LABELS', JSON.stringify(await resize(old, 320, 568)))
+  await resize(old, 1440, 900)
   await old.click('More Info')
   await old.until(includes('Pause briefly.'))
   assert.equal(await old.js('document.querySelector("dialog img, dialog video, dialog iframe")'), null)
-  await old.shot('legacy-exercise-details.png')
   await old.click('Close')
   await log(old, '10')
   await old.click('Complete Quest')
   await old.until(includes('Quest completed! +10 XP'))
-  await old.link('Create', 'Create Workout')
+  await old.link('Plans', 'Create Workout')
   await old.fill('Workout name', 'New local plan')
   await old.fill('Search exercise', 'rdl')
   await old.click('Search')
@@ -301,7 +415,6 @@ try {
   assert.equal(await broken.js(`localStorage.getItem('${stateKey}')`), '{broken')
   await resize(broken, 320, 568)
   assert.ok(await broken.js('Boolean(document.querySelector("[role=alert]"))'))
-  await broken.shot('recovery-small-mobile.png')
   const future = await tab(await newContext(), preview, { [stateKey]: '{"schemaVersion":9}' })
   await future.route('/dashboard', 'cannot safely read the saved data')
   assert.deepEqual(await future.js('window.testWrites'), [])
@@ -318,7 +431,7 @@ try {
   await migrationFailure.until(includes('could not verify a local backup'))
   assert.equal(await migrationFailure.state(), null)
 
-  await fresh.link('Log', 'Workout Log')
+  await fresh.link('Workouts', 'Workout Log')
   await log(fresh, '0')
   await fresh.js(`window.testFailKey = '${stateKey}'`)
   await fresh.click('Complete Quest')
@@ -374,9 +487,7 @@ try {
   await showcase.route('/tests/fixtures/design/', 'Design system')
   for (const size of sizes) await resize(showcase, ...size)
   await resize(showcase, 390, 844)
-  await showcase.shot('showcase-mobile.png')
   await resize(showcase, 1440, 900)
-  await showcase.shot('showcase-desktop.png')
   const target = await showcase.js('document.querySelector("button[data-variant=primary]").getBoundingClientRect().height')
   assert.ok(target >= 48)
   assert.equal(await showcase.js('document.querySelector("[aria-busy=true]").disabled'), true)
@@ -385,7 +496,7 @@ try {
   await showcase.command('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
   assert.equal(await showcase.js('getComputedStyle(document.querySelector(".gq-button")).transitionDuration'), '0s, 0s')
   assert.deepEqual(await showcase.js('window.testWrites'), [])
-  console.log('PASS design: five viewports, keyboard dialog, contrast, reduced motion and no showcase writes')
+  console.log('PASS design: seven viewports, keyboard dialog, contrast, reduced motion and no showcase writes')
 
   const strict = await tab(await newContext(), dev)
   await strict.route('/dashboard', 'No quests completed yet.')

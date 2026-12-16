@@ -23,7 +23,7 @@ function Home() {
           achievements, track personal records, and level up your training.
         </p>
 
-        <div className="mt-6 flex gap-3">
+        <div className="mt-6 flex flex-wrap gap-3">
           <Link
             to="/create-workout"
             className="rounded-lg bg-yellow-500 px-5 py-3 font-semibold text-slate-950 hover:bg-yellow-400"
@@ -63,7 +63,7 @@ function Home() {
 
         <div className="mt-6 grid gap-4 md:grid-cols-3">
           {[
-            ['1', 'Create Workout', 'Search exercises from the API and build your workout plan.'],
+            ['1', 'Create Workout', 'Search the built-in exercise catalog and build your workout plan.'],
             ['2', 'Log Quest', 'Enter sets, reps, and weight after training.'],
             ['3', 'Level Up', 'Earn XP, unlock PRs, complete weekly quests, and review progress.'],
           ].map(([step, title, text]) => (

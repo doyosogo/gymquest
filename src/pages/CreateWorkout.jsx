@@ -53,7 +53,7 @@ function CreateWorkout() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="space-y-6">
       <h1 className="gq-title">Create Workout</h1>
       <Surface header={<h2 className="gq-heading">Routine details</h2>}>
         <Field label="Workout name" type="text" placeholder="Workout name (e.g. Chest + Arms Day)"

@@ -6,7 +6,7 @@ The [desktop concept](../design-references/01-desktop-dashboard.png) uses a near
 
 The [mobile concept](../design-references/02-mobile-experience.png) carries over the same hierarchy. Dividers and spacing replace many desktop panels. The active workout uses readable numeric columns, a prominent full-width action, large tap targets and visible set states. Line icons are compact inside larger hit areas. Controls and cards have modest radii. The rounded phone frames are presentation devices.
 
-This milestone carries over matte surfaces, the accent hierarchy, athletic typography, restrained borders, clear control proportions and the slash motif. Secondary text and control edges have been strengthened for contrast. The current top navigation wraps at narrow widths, and list rows reflow instead of shrinking their controls. Concept progress, durations and personalised copy are illustrative. The existing dashboard layout, matte canvas aside, and the rest of the workout screens retain their legacy styles. A sidebar, bottom navigation, workout-session redesign, photography and mountain art remain separate work.
+This milestone carries over matte surfaces, the accent hierarchy, athletic typography, restrained borders, clear control proportions and the slash motif. Secondary text and control edges have been strengthened for contrast. The application shell uses a desktop sidebar and a bottom bar on narrower screens. List rows reflow to retain their control sizes. Concept progress, durations and personalised copy are illustrative. The existing dashboard layout, matte canvas aside, and the rest of the workout screens retain their legacy styles. Workout-session design, photography and mountain art remain separate work.
 
 ## Tokens and typography
 
@@ -42,6 +42,10 @@ Production integration covers the shared header and typography, routine creation
 
 Run `npm run dev` and open `/tests/fixtures/design/` on that local server. The fixture uses synthetic examples and no application store. Vite's production build has only the application entry. The fixture is not registered in React Router and is not copied into the production output.
 
-The Chrome regression harness checks the showcase and integrated routine search at 1440 × 900, 1280 × 800, 768 × 1024, 390 × 844 and 320 × 568. It checks representative token contrast, keyboard dialog open/close, initial and restored focus, blocked background focus, label connections, control dimensions, disabled/loading state and reduced-motion CSS. These are scoped checks against relevant accessibility criteria. Manual screen-reader and non-Chrome verification are still pending. The compact navigation is an interim wrap layout. Legacy page-specific styling and motion remain visible outside the integrated surfaces.
+The Chrome regression harness checks the showcase and integrated routine search at 1440 × 900, 1280 × 800, 768 × 1024, 390 × 844 and 320 × 568. It checks representative token contrast, keyboard dialog open/close, initial and restored focus, blocked background focus, label connections, control dimensions, disabled/loading state and reduced-motion CSS. These are scoped checks against relevant accessibility criteria. Manual screen-reader and non-Chrome verification are still pending. The shell uses one set of links with shared active and focus conventions. Legacy page-specific styling and motion remain visible outside the integrated surfaces.
 
 See the [Milestone 05 screenshots](../screenshots/milestone-05/) for captures of the running fixture and integrated application.
+
+## Application shell
+
+Use the shared page containers for wide, standard, form and reading layouts. Keep navigation labels visible at every breakpoint, apply lime to the current destination, and use the shared focus outline for keyboard interaction. See [application shell](application-shell.md) for route mapping and layout behaviour.
