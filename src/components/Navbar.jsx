@@ -1,86 +1,25 @@
 import { NavLink } from 'react-router-dom'
+import Brand from './Brand.jsx'
 
-function Navbar() {
-  const base = 'px-3 py-1 rounded transition text-sm'
+const links = [
+  ['/', 'Home'],
+  ['/dashboard', 'Dashboard'],
+  ['/create-workout', 'Create'],
+  ['/workout-log', 'Log'],
+  ['/records', 'Records'],
+  ['/achievements', 'Achievements'],
+  ['/history', 'History'],
+]
 
-  const active = 'bg-blue-600 text-white'
-
-  const inactive = 'text-slate-400 hover:text-white hover:bg-slate-800'
-
+export default function Navbar() {
   return (
-    <nav className="border-b border-slate-800 bg-slate-900/80 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
-        <NavLink to="/" className="text-2xl font-bold">
-          GymQuest
-        </NavLink>
-
-        <div className="flex gap-2">
-          <NavLink
-            to="/"
-            className={({ isActive }) =>
-              `${base} ${isActive ? active : inactive}`
-            }
-          >
-            Home
-          </NavLink>
-
-          <NavLink
-            to="/dashboard"
-            className={({ isActive }) =>
-              `${base} ${isActive ? active : inactive}`
-            }
-          >
-            Dashboard
-          </NavLink>
-
-          <NavLink
-            to="/create-workout"
-            className={({ isActive }) =>
-              `${base} ${isActive ? active : inactive}`
-            }
-          >
-            Create
-          </NavLink>
-
-          <NavLink
-            to="/workout-log"
-            className={({ isActive }) =>
-              `${base} ${isActive ? active : inactive}`
-            }
-          >
-            Log
-          </NavLink>
-
-          <NavLink
-            to="/records"
-            className={({ isActive }) =>
-              `${base} ${isActive ? active : inactive}`
-            }
-          >
-            Records
-          </NavLink>
-
-          <NavLink
-            to="/achievements"
-            className={({ isActive }) =>
-              `${base} ${isActive ? active : inactive}`
-            }
-          >
-            Achievements
-          </NavLink>
-
-          <NavLink
-            to="/history"
-            className={({ isActive }) =>
-              `${base} ${isActive ? active : inactive}`
-            }
-          >
-            History
-          </NavLink>
+    <nav aria-label="Main navigation" className="gq-nav">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 tablet:justify-between">
+        <NavLink to="/" end className="inline-flex min-h-11 items-center"><Brand /></NavLink>
+        <div className="flex flex-wrap gap-1">
+          {links.map(([path, label]) => <NavLink key={path} to={path} end className="gq-nav-link">{label}</NavLink>)}
         </div>
       </div>
     </nav>
   )
 }
-
-export default Navbar

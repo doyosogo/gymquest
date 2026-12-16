@@ -1,1 +1,69 @@
 @import "tailwindcss";
+@import "./App.css";
+
+@theme {
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --breakpoint-tablet: 48rem;
+  --breakpoint-wide: 80rem;
+}
+
+:root {
+  color-scheme: dark;
+  --canvas: #101110;
+  --surface: #191b1a;
+  --surface-secondary: #202320;
+  --surface-elevated: #242724;
+  --surface-hover: #2c302b;
+  --foreground: #f4f4f4;
+  --secondary: #c8ccc6;
+  --muted: #a2a8a0;
+  --border: #343934;
+  --border-strong: #747e73;
+  --accent: #c9f52f;
+  --accent-foreground: #141907;
+  --accent-hover: #d7ff55;
+  --accent-active: #b6df28;
+  --disabled-surface: #292e29;
+  --disabled-foreground: #a2a8a0;
+  --focus: #d7ff55;
+  --success: #a8e5ba;
+  --warning: #f7d08a;
+  --error: #ffb3ad;
+  --info: #c5d4e0;
+  --overlay: rgb(0 0 0 / 75%);
+  --type-title: clamp(1.875rem, 1.5rem + 1.5vw, 2.5rem);
+  --type-section: 1.375rem;
+  --type-card: 1.0625rem;
+  --type-body: 1rem;
+  --type-small: .875rem;
+  --type-meta: .8125rem;
+  --type-metric: clamp(1.75rem, 1.2rem + 2vw, 2.5rem);
+  --weight-body: 400;
+  --weight-label: 600;
+  --weight-heading: 750;
+  --line-heading: 1.15;
+  --line-body: 1.55;
+  --space-1: .25rem;
+  --space-2: .5rem;
+  --space-3: .75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --control-height: 2.75rem;
+  --action-height: 3rem;
+  --radius-control: .5rem;
+  --radius-panel: .75rem;
+  --shadow-dialog: 0 12px 28px rgb(0 0 0 / 24%);
+  --transition-fast: 140ms;
+  --icon-size: 1.125rem;
+}
+
+@layer base {
+  body { background: var(--canvas); color: var(--foreground); font-family: var(--font-sans); line-height: var(--line-body); }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --transition-fast: 0ms; }
+}

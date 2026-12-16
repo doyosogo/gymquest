@@ -1,4 +1,9 @@
 import { useRef, useState } from 'react'
+import { Plus, Search } from 'lucide-react'
+import Button from '../components/ui/Button.jsx'
+import Field from '../components/ui/Field.jsx'
+import Feedback from '../components/ui/Feedback.jsx'
+import Surface from '../components/ui/Surface.jsx'
 import { searchExercises } from '../data/exercises.js'
 import { usePersistence, persistenceMessage } from '../persistence/appContext.js'
 import { createEntityId } from '../persistence/completion.js'
@@ -48,96 +53,50 @@ function CreateWorkout() {
   }
 
   return (
-    <div>
-      <h1 className="mb-6 text-3xl font-bold">Create Workout</h1>
+    <div className="mx-auto max-w-3xl space-y-6">
+      <h1 className="gq-title">Create Workout</h1>
+      <Surface header={<h2 className="gq-heading">Routine details</h2>}>
+        <Field label="Workout name" type="text" placeholder="Workout name (e.g. Chest + Arms Day)"
+          disabled={saving} value={workoutName} onChange={event => setWorkoutName(event.target.value)} />
+      </Surface>
 
-      <input
-        type="text"
-        placeholder="Workout name (e.g. Chest + Arms Day)"
-        disabled={saving}
-        value={workoutName}
-        onChange={(e) => setWorkoutName(e.target.value)}
-        className="mb-4 w-full rounded bg-slate-800 p-2"
-      />
+      <section className="space-y-3" aria-labelledby="exercise-search-title">
+        <h2 id="exercise-search-title" className="gq-heading">Find exercises</h2>
+        <form className="flex items-end gap-2" onSubmit={handleSearch}>
+          <Field className="flex-1" label="Search exercises" type="search" placeholder="Search exercise (e.g. bench press)"
+            value={searchTerm} onChange={event => setSearchTerm(event.target.value)} />
+          <Button type="submit" variant="secondary" className="shrink-0" icon={Search}>Search</Button>
+        </form>
+        {submittedQuery !== null && !searchResults.length && (
+          <Feedback tone="empty">{submittedQuery ? 'No exercises found. Try a shorter name or another exercise.' : 'Enter an exercise name to search the starter catalog.'}</Feedback>
+        )}
+        {searchResults.length > 0 && (
+          <ul className="grid gap-2">
+            {searchResults.map(exercise => (
+              <Surface as="li" key={exercise.id} className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <h3 className="gq-card-title">{exercise.name}</h3>
+                  <p className="gq-meta capitalize">{exercise.target} · {exercise.equipment}</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="ghost" onClick={() => setSelectedExercise(exercise)}>More Info</Button>
+                  <Button variant="secondary" icon={Plus} disabled={saving} onClick={() => addExercise(exercise)}>Add</Button>
+                </div>
+              </Surface>
+            ))}
+          </ul>
+        )}
+      </section>
 
-      <form className="mb-4 flex gap-2" onSubmit={handleSearch}>
-        <input
-          type="text"
-          placeholder="Search exercise (e.g. bench press)"
-          aria-label="Search exercises"
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          className="flex-1 rounded bg-slate-800 p-2"
-        />
-
-        <button
-          type="submit"
-          className="rounded bg-blue-600 px-4 font-medium"
-        >
-          Search
-        </button>
-      </form>
-      {submittedQuery !== null && !searchResults.length && (
-        <p role="status" className="mb-4 text-slate-300">
-          {submittedQuery ? 'No exercises found. Try a shorter name or another exercise.' : 'Enter an exercise name to search the starter catalog.'}
-        </p>
-      )}
-
-      {searchResults.length > 0 && (
-        <div className="mb-6 grid gap-3">
-          {searchResults.map((exercise) => (
-            <div
-              key={exercise.id}
-              className="flex items-center justify-between rounded-lg bg-slate-900 p-3"
-            >
-              <div>
-                <h3 className="font-semibold capitalize">{exercise.name}</h3>
-                <p className="text-sm capitalize text-slate-400">
-                  {exercise.target} • {exercise.equipment}
-                </p>
-              </div>
-
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setSelectedExercise(exercise)}
-                  className="rounded bg-slate-700 px-3 py-1 text-sm"
-                >
-                  More Info
-                </button>
-
-                <button
-                  disabled={saving}
-                  onClick={() => addExercise(exercise)}
-                  className="rounded bg-green-600 px-3 py-1 text-sm"
-                >
-                  Add
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      <h2 className="mb-3 text-xl font-bold">Selected Exercises</h2>
-
-      <ul className="mb-4 space-y-2">
-        {exercises.map((exercise, index) => (
-          <li key={index} className="rounded bg-slate-800 p-2 capitalize">
-            {exercise.name}
-          </li>
-        ))}
-      </ul>
-
-      <button
-        disabled={saving}
-        onClick={saveWorkout}
-        className="rounded bg-green-600 px-6 py-2 font-medium"
-      >
-        {saving ? 'Saving…' : 'Save Workout'}
-      </button>
-
-      {feedback && <p className="mt-3" role={feedback.ok ? 'status' : 'alert'}>{feedback.text}</p>}
-
+      <Surface header={<h2 className="gq-heading">Selected Exercises</h2>}
+        footer={<Button onClick={saveWorkout} busy={saving} busyLabel="Saving…">Save Workout</Button>}>
+        {exercises.length ? (
+          <ol className="list-decimal space-y-2 pl-5">
+            {exercises.map((exercise, index) => <li key={index}>{exercise.name}</li>)}
+          </ol>
+        ) : <p className="gq-secondary">Add exercises to build your routine.</p>}
+        {feedback && <Feedback className="mt-3" tone={feedback.ok ? 'success' : 'error'}>{feedback.text}</Feedback>}
+      </Surface>
       {selectedExercise && <ExerciseModal exercise={selectedExercise} onClose={() => setSelectedExercise(null)} />}
     </div>
   )

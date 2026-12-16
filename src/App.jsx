@@ -1,5 +1,5 @@
 import { Routes, Route, useLocation } from 'react-router-dom'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 
 import Navbar from './components/Navbar'
 import PersistenceStatus from './components/PersistenceStatus.jsx'
@@ -14,9 +14,10 @@ import History from './pages/History'
 
 function App() {
   const location = useLocation()
+  const reduceMotion = useReducedMotion()
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top,_#1e3a8a_0,_#020617_35%,_#020617_100%)] text-white">
+    <div className="min-h-screen">
       <Navbar />
 
       <main className="mx-auto max-w-6xl px-4 py-8">
@@ -24,10 +25,10 @@ function App() {
           <AnimatePresence mode="wait">
             <motion.div
               key={location.pathname}
-              initial={{ opacity: 0, y: 10 }}
+              initial={reduceMotion ? false : { opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.25 }}
+              exit={reduceMotion ? undefined : { opacity: 0, y: -6 }}
+              transition={{ duration: reduceMotion ? 0 : 0.18 }}
             >
               <Routes location={location}>
                 <Route path="/" element={<Home />} />

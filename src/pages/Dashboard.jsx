@@ -1,3 +1,4 @@
+import Progress from '../components/ui/Progress.jsx'
 import { useRef, useState } from 'react'
 import { usePersistence, persistenceMessage } from '../persistence/appContext.js'
 import {
@@ -119,14 +120,7 @@ function Dashboard() {
             <span>{xpIntoLevel} / 100 XP</span>
           </div>
 
-          <div className="h-4 overflow-hidden rounded-full bg-slate-800">
-            <motion.div
-              initial={{ width: 0 }}
-              animate={{ width: `${xpIntoLevel}%` }}
-              transition={{ duration: 0.8 }}
-              className="h-full rounded-full bg-gradient-to-r from-blue-500 to-yellow-400"
-            />
-          </div>
+          <Progress value={xpIntoLevel} label="XP progress" />
         </div>
       </section>
 
@@ -160,14 +154,7 @@ function Dashboard() {
               <span>{Math.round(weeklyQuest.progressPercent)}%</span>
             </div>
 
-            <div className="h-4 overflow-hidden rounded-full bg-slate-800">
-              <motion.div
-                initial={{ width: 0 }}
-                animate={{ width: `${weeklyQuest.progressPercent}%` }}
-                transition={{ duration: 0.8 }}
-                className="h-full rounded-full bg-gradient-to-r from-yellow-500 to-green-400"
-              />
-            </div>
+            <Progress value={weeklyQuest.current} max={weeklyQuest.target} label="Weekly training goal" />
 
             <div className="mt-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
               <p className="text-sm font-semibold">

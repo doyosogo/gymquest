@@ -7,10 +7,10 @@ const stateKey = 'gymquest:state:v1'
 const backupKey = 'gymquest:legacy-backup:v1'
 const preview = 'http://127.0.0.1:4177'
 const dev = 'http://127.0.0.1:4178'
-const output = resolve('docs/screenshots/milestone-04')
+const output = resolve('docs/screenshots/milestone-05')
 await mkdir(output, { recursive: true })
-await mkdir(resolve('node_modules/.cache/gymquest-m04'), { recursive: true })
-const downloads = await mkdtemp(resolve('node_modules/.cache/gymquest-m04/downloads-'))
+await mkdir(resolve('node_modules/.cache/gymquest-m05'), { recursive: true })
+const downloads = await mkdtemp(resolve('node_modules/.cache/gymquest-m05/downloads-'))
 
 const { webSocketDebuggerUrl } = await fetch('http://127.0.0.1:9227/json/version').then(result => result.json())
 const socket = new WebSocket(webSocketDebuggerUrl)
@@ -125,7 +125,8 @@ async function tab(context, origin = preview, seed = {}, options = {}) {
     },
     async click(text, twice = false) {
       await evaluate(`(() => {
-        const button = [...document.querySelectorAll('button')].find(button => button.innerText === ${JSON.stringify(text)})
+        const button = [...document.querySelectorAll('button')].find(button => [button.getAttribute('aria-label'), button.innerText].includes(${JSON.stringify(text)}))
+        button.focus()
         button.click()
         if (${twice}) button.click()
       })()`)
@@ -146,6 +147,44 @@ async function tab(context, origin = preview, seed = {}, options = {}) {
   }
 }
 
+const sizes = [[1440, 900], [1280, 800], [768, 1024], [390, 844], [320, 568]]
+
+async function resize(page, width, height) {
+  await page.command('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 768 })
+  assert.equal(await page.js('innerWidth'), width)
+  const [scrollWidth, clientWidth] = await page.js('[document.documentElement.scrollWidth, document.documentElement.clientWidth]')
+  assert.ok(scrollWidth <= clientWidth, `Horizontal overflow at ${width} × ${height}: ${scrollWidth}`)
+}
+
+async function press(page, key, code) {
+  await page.command('Input.dispatchKeyEvent', { type: 'keyDown', key, code: key, text: key === 'Enter' ? '\r' : undefined, windowsVirtualKeyCode: code })
+  await page.command('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key, windowsVirtualKeyCode: code })
+}
+
+async function checkContrast(page) {
+  const pairs = [
+    ['foreground', 'canvas', 4.5], ['secondary', 'surface', 4.5], ['muted', 'surface-secondary', 4.5],
+    ['accent-foreground', 'accent', 4.5], ['accent-foreground', 'accent-hover', 4.5],
+    ['accent-foreground', 'accent-active', 4.5], ['focus', 'surface-elevated', 3],
+    ['border-strong', 'surface-elevated', 3], ['success', 'surface-secondary', 4.5],
+    ['error', 'surface-secondary', 4.5], ['warning', 'surface-secondary', 4.5],
+    ['info', 'surface-secondary', 4.5],
+  ]
+  const tokens = await page.js(`Object.fromEntries(${JSON.stringify([...new Set(pairs.flatMap(pair => pair.slice(0, 2)))])}
+    .map(name => [name, getComputedStyle(document.documentElement).getPropertyValue('--' + name).trim()]))`)
+  function luminance(hex) {
+    return [1, 3, 5].map(offset => Number.parseInt(hex.slice(offset, offset + 2), 16) / 255)
+      .map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)
+      .reduce((total, channel, index) => total + channel * [0.2126, 0.7152, 0.0722][index], 0)
+  }
+  for (const [foreground, background, minimum] of pairs) {
+    const colours = [luminance(tokens[foreground]), luminance(tokens[background])].sort((a, b) => b - a)
+    const ratio = (colours[0] + 0.05) / (colours[1] + 0.05)
+    assert.ok(ratio >= minimum, `${foreground}/${background}: ${ratio.toFixed(2)} < ${minimum}`)
+    console.log(`CONTRAST ${foreground}/${background}: ${ratio.toFixed(2)}:1`)
+  }
+}
+
 async function log(page, weight) {
   await page.fill('Sets', '3')
   await page.fill('Reps', '8')
@@ -161,13 +200,29 @@ try {
   await fresh.fill('Search exercise', 'rdl')
   await fresh.click('Search')
   await fresh.until('document.querySelector("h3")?.textContent === "Romanian deadlift"')
-  await fresh.shot('local-exercise-search.png')
-  await fresh.click('More Info')
+  for (const size of sizes) await resize(fresh, ...size)
+  await resize(fresh, 1440, 900)
+  await checkContrast(fresh)
+  assert.equal(await fresh.js('document.querySelector("input[type=search]").labels[0].textContent'), 'Search exercises')
+  assert.equal(await fresh.js('document.querySelector("button[type=submit]").type'), 'submit')
+  await fresh.shot('routine-search-desktop.png')
+  await resize(fresh, 390, 844)
+  await fresh.js('[...document.querySelectorAll("button")].find(button => button.textContent === "More Info").focus()')
+  await press(fresh, 'Enter', 13)
   await fresh.until('Boolean(document.querySelector("dialog[open]"))')
   await fresh.until(includes('Move your hips back'))
   assert.equal(await fresh.js('document.querySelector("dialog img, dialog video, dialog iframe")'), null)
-  await fresh.shot('local-exercise-instructions.png')
-  await fresh.click('Close')
+  assert.equal(await fresh.js('document.activeElement.getAttribute("aria-label")'), 'Close')
+  const visibleFocus = await fresh.js('getComputedStyle(document.activeElement).outlineStyle')
+  assert.equal(visibleFocus, 'solid')
+  await fresh.js('document.querySelector("input[type=search]").focus()')
+  assert.equal(await fresh.js('document.activeElement.getAttribute("aria-label")'), 'Close')
+  assert.equal(await fresh.js('document.getElementById(document.querySelector("dialog").getAttribute("aria-labelledby")).textContent'), 'Romanian deadlift')
+  await fresh.shot('exercise-dialog-mobile.png')
+  await press(fresh, 'Escape', 27)
+  await fresh.until('!document.querySelector("dialog[open]")')
+  assert.equal(await fresh.js('document.activeElement.textContent'), 'More Info')
+  await resize(fresh, 1440, 900)
   await fresh.click('Add')
   await fresh.click('Save Workout')
   await fresh.until(includes('Workout saved.'))
@@ -244,6 +299,9 @@ try {
   await broken.route('/dashboard', 'Workout data recovery')
   await broken.until(includes('Saved workout data could not be read'))
   assert.equal(await broken.js(`localStorage.getItem('${stateKey}')`), '{broken')
+  await resize(broken, 320, 568)
+  assert.ok(await broken.js('Boolean(document.querySelector("[role=alert]"))'))
+  await broken.shot('recovery-small-mobile.png')
   const future = await tab(await newContext(), preview, { [stateKey]: '{"schemaVersion":9}' })
   await future.route('/dashboard', 'cannot safely read the saved data')
   assert.deepEqual(await future.js('window.testWrites'), [])
@@ -311,6 +369,23 @@ try {
   await fresh.until(includes('Quest completed! +60 XP'))
   assert.equal((await fresh.state()).completedSessions.length, 4)
   console.log('PASS two tabs: real Web Locks, storage event refresh, one weekly award, rejected stale queued write and successful retry')
+
+  const showcase = await tab(await newContext(), dev)
+  await showcase.route('/tests/fixtures/design/', 'Design system')
+  for (const size of sizes) await resize(showcase, ...size)
+  await resize(showcase, 390, 844)
+  await showcase.shot('showcase-mobile.png')
+  await resize(showcase, 1440, 900)
+  await showcase.shot('showcase-desktop.png')
+  const target = await showcase.js('document.querySelector("button[data-variant=primary]").getBoundingClientRect().height')
+  assert.ok(target >= 48)
+  assert.equal(await showcase.js('document.querySelector("[aria-busy=true]").disabled'), true)
+  assert.equal(await showcase.js('document.querySelector("[aria-invalid=true]").getAttribute("aria-describedby").length > 0'), true)
+  assert.deepEqual(await showcase.js('[...document.querySelectorAll("progress")].map(node => [node.value, node.max])'), [[2, 3], [65, 100]])
+  await showcase.command('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
+  assert.equal(await showcase.js('getComputedStyle(document.querySelector(".gq-button")).transitionDuration'), '0s, 0s')
+  assert.deepEqual(await showcase.js('window.testWrites'), [])
+  console.log('PASS design: five viewports, keyboard dialog, contrast, reduced motion and no showcase writes')
 
   const strict = await tab(await newContext(), dev)
   await strict.route('/dashboard', 'No quests completed yet.')
