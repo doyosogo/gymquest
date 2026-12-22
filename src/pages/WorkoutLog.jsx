@@ -1,11 +1,14 @@
 import { useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import ExerciseModal from '../components/ExerciseModal.jsx'
 import { usePersistence, persistenceMessage } from '../persistence/appContext.js'
 import { createEntityId } from '../persistence/completion.js'
 
 function WorkoutLog() {
   const { view, store } = usePersistence()
-  const workouts = view.state.routines
+  const [params] = useSearchParams()
+  const selected = view.state.routines.find(routine => routine.id === params.get('routine'))
+  const workouts = selected ? [selected] : view.state.routines
   const [exerciseLogs, setExerciseLogs] = useState({})
   const [feedback, setFeedback] = useState(null)
   const [selectedExercise, setSelectedExercise] = useState(null)
@@ -51,6 +54,7 @@ function WorkoutLog() {
     <div>
       <h1 className="mb-6 text-3xl font-bold">Workout Log</h1>
 
+      {selected && <Link className="gq-button mb-4" data-variant="secondary" to="/workout-log">All routines</Link>}
       {feedback && <p className="mb-4" role={feedback.ok ? 'status' : 'alert'}>{feedback.text}</p>}
       {workouts.length === 0 ? (
         <p className="text-slate-400">

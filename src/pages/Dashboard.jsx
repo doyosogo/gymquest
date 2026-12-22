@@ -1,33 +1,169 @@
-import Progress from '../components/ui/Progress.jsx'
 import { useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { ArrowRight, ChartNoAxesColumnIncreasing, Dumbbell, History, Layers, Play, Target, Trophy, Weight } from 'lucide-react'
+import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis } from 'recharts'
+import Button from '../components/ui/Button.jsx'
+import Feedback from '../components/ui/Feedback.jsx'
+import Icon from '../components/ui/Icon.jsx'
+import Progress from '../components/ui/Progress.jsx'
 import { usePersistence, persistenceMessage } from '../persistence/appContext.js'
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-} from 'recharts'
-import { motion } from 'framer-motion'
-import { getWeeklyQuestProgress } from '../utils/questUtils'
-import { getProgressInsights } from '../utils/insightUtils'
+import { getDashboardData } from '../utils/insightUtils.js'
+import { getWeeklyQuestProgress } from '../utils/questUtils.js'
+import ridge from '../assets/dashboard-ridge.svg'
 
-function Dashboard() {
+const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 })
+const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+const kg = value => `${number.format(value)} kg`
+const plural = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`
+
+function TrainingAction({ routine }) {
+  return (
+    <section className="dash-panel dash-routine" aria-labelledby="routine-heading">
+      <p className="dash-eyebrow"><Icon as={Dumbbell} />{routine ? 'Suggested routine' : 'Your first routine'}</p>
+      <h2 id="routine-heading">{routine?.name ?? 'Build your first routine'}</h2>
+      {routine ? (
+        <>
+          <p className="gq-secondary">{plural(routine.entries.length, 'exercise')} · Most recently added plan</p>
+          <p className="dash-preview">{routine.entries.slice(0, 3).map(entry => entry.exercise.name).join(' · ')}
+            {routine.entries.length > 3 && ` · +${routine.entries.length - 3} more`}
+          </p>
+          <div className="dash-actions">
+            <Link to={`/workout-log?routine=${encodeURIComponent(routine.id)}`} className="gq-button" data-variant="primary">
+              <Icon as={Play} /> Open workout log
+            </Link>
+            <Link to="/create-workout" className="gq-button" data-variant="ghost">View Plans <Icon as={ArrowRight} /></Link>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="gq-secondary">Choose exercises in Plans, save a routine, then log your workout.</p>
+          <div className="dash-actions"><Link to="/create-workout" className="gq-button" data-variant="primary">Create routine <Icon as={ArrowRight} /></Link></div>
+        </>
+      )}
+    </section>
+  )
+}
+
+function WeeklyGoal({ goal, onClaim, claiming, feedback }) {
+  const remaining = Math.max(0, goal.target - goal.current)
+  return (
+    <section className="dash-panel dash-goal" aria-labelledby="weekly-heading">
+      <div className="dash-heading">
+        <h2 id="weekly-heading"><Icon as={Target} /> Weekly goal</h2>
+        <strong className="gq-numeric">{goal.current} / {goal.target}</strong>
+      </div>
+      <Progress value={goal.current} max={goal.target} label="Weekly training goal" />
+      <div className="dash-goal-footer">
+        <p className="gq-meta">{goal.claimed ? 'Reward claimed' : goal.completed
+          ? `Goal reached · +${goal.rewardXP} XP available`
+          : `${plural(remaining, 'workout')} to go · +${goal.rewardXP} XP reward`}</p>
+        {goal.completed && !goal.claimed && (
+          <Button variant="secondary" busy={claiming} busyLabel="Saving…" onClick={onClaim}>Claim Reward</Button>
+        )}
+      </div>
+      {feedback && <Feedback tone={feedback.ok ? 'success' : 'error'}>{feedback.text}</Feedback>}
+    </section>
+  )
+}
+
+function PanelHeading({ id, icon, title, to, linkLabel }) {
+  return (
+    <div className="dash-heading">
+      <h2 id={id}><Icon as={icon} />{title}</h2>
+      {to && <Link className="dash-link" to={to}>{linkLabel} <Icon as={ArrowRight} /></Link>}
+    </div>
+  )
+}
+
+function SessionProgress({ sessions }) {
+  const known = sessions.filter(session => session.volume !== null)
+  return (
+    <section className="dash-panel dash-report" aria-labelledby="training-progress">
+      <PanelHeading id="training-progress" icon={ChartNoAxesColumnIncreasing} title="Training progress" />
+      <p className="gq-meta">Recorded volume by session (kg){sessions.length > 1 && ` · last ${sessions.length}`}</p>
+      {!known.length ? (
+        <p className="dash-empty">{sessions.length ? 'Volume is unavailable for these sessions.' : 'Log a workout to see recorded volume here.'}</p>
+      ) : known.length === 1 ? (
+        <div className="dash-single">
+          <strong className="gq-numeric">{kg(known[0].volume)}</strong>
+          <p className="gq-meta">{known[0].name} · one session with recorded volume</p>
+        </div>
+      ) : (
+        <div className="dash-chart" aria-hidden="true">
+          <ResponsiveContainer>
+            <BarChart data={sessions} accessibilityLayer={false} margin={{ left: 0, right: 4, top: 8, bottom: 0 }}>
+              <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted)', fontSize: 11 }} />
+              <YAxis width={48} axisLine={false} tickLine={false} tick={{ fill: 'var(--muted)', fontSize: 11 }}
+                tickFormatter={value => new Intl.NumberFormat(undefined, { notation: 'compact' }).format(value)} />
+              <Bar dataKey="volume" fill="var(--accent)" radius={[4, 4, 0, 0]} minPointSize={0} isAnimationActive={false} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+      {sessions.length > 1 && known.length > 0 && (
+        <details className="dash-chart-values">
+          <summary>Session values (kg)</summary>
+          <ul>{sessions.map(session => <li key={session.id}>{session.label} · {session.name} · {session.volume === null ? 'Volume unavailable' : kg(session.volume)}</li>)}</ul>
+        </details>
+      )}
+    </section>
+  )
+}
+
+function RecentWorkouts({ workouts }) {
+  return (
+    <section className="dash-panel dash-report" aria-labelledby="recent-workouts">
+      <PanelHeading id="recent-workouts" icon={History} title="Recent workouts" to="/history" linkLabel="History" />
+      {workouts.length ? <ul className="dash-list">
+        {workouts.map(workout => (
+          <li key={workout.id}>
+            <div><strong>{workout.routineName}</strong>
+              <p className="gq-meta">
+                <time dateTime={workout.completedAt}>{shortDate.format(new Date(workout.completedAt))}</time>
+                {workout.exercisesCompleted != null && ` · ${plural(workout.exercisesCompleted, 'exercise')}`}
+              </p>
+            </div>
+            <span className="dash-row-value gq-numeric">{workout.volumeKg == null ? 'Volume unavailable' : kg(workout.volumeKg)}</span>
+          </li>
+        ))}
+      </ul> : <p className="dash-empty">Your completed workouts will appear here.</p>}
+    </section>
+  )
+}
+
+function RecordHighlights({ records }) {
+  return (
+    <section className="dash-panel dash-report" aria-labelledby="record-highlights">
+      <PanelHeading id="record-highlights" icon={Trophy} title="Personal records" to="/records" linkLabel="Progress" />
+      {records.length ? <ul className="dash-list">
+        {records.map(record => (
+          <li key={record.id}>
+            <div><strong>{record.exercise.name}</strong>
+              <p className="gq-meta">Max exercise volume · {kg(record.bestVolumeKg)}</p>
+              {record.legacyNameKey !== undefined && <p className="gq-meta">Legacy identity unconfirmed</p>}
+            </div>
+            <div className="dash-row-value gq-numeric"><strong>{kg(record.bestWeightKg)}</strong><p className="gq-meta">Max load</p></div>
+          </li>
+        ))}
+      </ul> : <p className="dash-empty">Log an exercise with a recorded load to build your records.</p>}
+    </section>
+  )
+}
+
+export default function Dashboard() {
   const { view, store } = usePersistence()
-  const { xp, streak } = view.state.progression
-  const completedWorkouts = view.state.completedSessions
-  const weeklyQuest = getWeeklyQuestProgress(view.state)
-  const insights = getProgressInsights(view.state)
+  const data = getDashboardData(view.state)
+  const goal = getWeeklyQuestProgress(view.state)
+  const xp = view.state.progression.xp
   const pending = useRef(false)
   const [claiming, setClaiming] = useState(false)
   const [feedback, setFeedback] = useState(null)
 
-  async function handleClaimReward() {
+  async function claimReward() {
     if (pending.current) return
     pending.current = true
     setClaiming(true)
-    const result = await store.claimWeekly(view.revision, weeklyQuest.periodId)
+    const result = await store.claimWeekly(view.revision, goal.periodId)
     setFeedback(result.ok
       ? { ok: true, text: `Weekly quest reward claimed! +${result.claim.xpAwarded} XP` }
       : { ok: false, text: persistenceMessage(result.code) })
@@ -35,287 +171,40 @@ function Dashboard() {
     setClaiming(false)
   }
 
-  const level = Math.floor(xp / 100) + 1
-  const xpIntoLevel = xp % 100
-
-  const heroTitle =
-    level >= 10
-      ? 'Quest Champion'
-      : level >= 5
-      ? 'Iron Adventurer'
-      : level >= 3
-      ? 'Training Knight'
-      : 'Rookie Lifter'
-
-  const totalQuests = completedWorkouts.length
-  const totalExercises = completedWorkouts.reduce(
-    (sum, workout) => sum + (workout.exercisesCompleted ?? 0),
-    0
-  )
-
-  const xpChartData = completedWorkouts.slice(-7).map((workout, index) => ({
-    name: `Q${index + 1}`,
-    xp: workout.xpEarned ?? 0,
-  }))
-
-  const volumeChartData = completedWorkouts.slice(-7).map((workout, index) => ({
-    name: `Q${index + 1}`,
-    volume: workout.volumeKg ?? 0,
-  }))
-
-  const cardStyle =
-    'rounded-2xl border border-white/10 bg-slate-900/70 p-6 shadow-xl shadow-blue-950/20 backdrop-blur'
-
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4 }}
-    >
-      <h1 className="mb-6 text-3xl font-bold">Dashboard</h1>
-
-      <section className={`${cardStyle} relative overflow-hidden`}>
-        <div className="absolute right-0 top-0 h-40 w-40 rounded-full bg-blue-500/10 blur-3xl" />
-
-        <div className="relative flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-center gap-5">
-            <motion.div
-              initial={{ scale: 0.9 }}
-              animate={{ scale: 1 }}
-              transition={{ duration: 0.4 }}
-              className="flex h-14 w-14 shrink-0 items-center tablet:h-24 tablet:w-24 justify-center rounded-2xl border border-yellow-400/40 bg-yellow-500/10 text-3xl shadow-lg tablet:text-5xl shadow-yellow-500/10"
-            >
-              🏋️
-            </motion.div>
-
-            <div>
-              <p className="text-sm uppercase tracking-widest text-yellow-400">
-                Hero Profile
-              </p>
-
-              <h2 className="mt-1 text-4xl font-bold">Level {level}</h2>
-
-              <p className="mt-1 text-lg font-semibold text-slate-300">
-                {heroTitle}
-              </p>
-
-              <p className="mt-1 text-sm text-slate-500">
-                Keep completing quests to evolve your training rank.
-              </p>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-white/10 bg-white/5 px-5 py-4 text-center backdrop-blur">
-            <p className="text-sm text-slate-400">Current Streak</p>
-            <p className="mt-1 text-3xl font-bold">🔥 {streak}</p>
-            <p className="text-xs text-slate-500">
-              day{streak !== 1 ? 's' : ''}
-            </p>
-          </div>
+    <div className="dash-overview">
+      <header className="dash-hero">
+        <img src={ridge} alt="" width="840" height="300" />
+        <div>
+          <p className="dash-eyebrow">Dashboard</p>
+          <h1 className="gq-title">Ready to train.</h1>
+          <p className="gq-secondary">Your routines and training progress.</p>
         </div>
+      </header>
 
-        <div className="relative mt-6">
-          <div className="mb-2 flex justify-between text-sm text-slate-400">
-            <span>XP Progress</span>
-            <span>{xpIntoLevel} / 100 XP</span>
-          </div>
-
-          <Progress value={xpIntoLevel} label="XP progress" />
+      <div className="dash-training">
+        <TrainingAction routine={data.routine} />
+        <div className="dash-summary">
+          <WeeklyGoal goal={goal} onClaim={claimReward} claiming={claiming} feedback={feedback} />
+          <dl className="dash-metrics" aria-label="All-time training metrics">
+            <div><dt><Icon as={Dumbbell} /> Workouts</dt><dd>{number.format(data.workoutCount)}</dd></div>
+            <div><dt><Icon as={Weight} /> Recorded volume</dt><dd>{data.totalVolume === null ? (data.workoutCount ? 'Unavailable' : '—') : kg(data.totalVolume)}</dd></div>
+            <div><dt><Icon as={Trophy} /> Records tracked</dt><dd>{number.format(view.state.progression.personalRecords.length)}</dd></div>
+          </dl>
+          {data.volumeCount > 0 && data.volumeCount < data.workoutCount && <p className="gq-meta">Volume recorded for {data.volumeCount} of {data.workoutCount} workouts.</p>}
         </div>
+      </div>
+
+      <div className="dash-reports">
+        <SessionProgress sessions={data.progress} />
+        <RecentWorkouts workouts={data.recent} />
+        <RecordHighlights records={data.records} />
+      </div>
+      <section className="dash-mobile-level wide:hidden" aria-label="Training level">
+        <Icon as={Layers} /><strong>Level {Math.floor(xp / 100) + 1}</strong>
+        <span className="gq-meta gq-numeric">{xp % 100} / 100 XP</span>
+        <Link to="/achievements" className="dash-link">Quests <Icon as={ArrowRight} /></Link>
       </section>
-
-      {weeklyQuest && (
-        <section className={`mt-6 ${cardStyle}`}>
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div>
-              <p className="text-sm uppercase tracking-widest text-yellow-400">
-                Quest Board
-              </p>
-
-              <h2 className="mt-1 text-2xl font-bold">
-                {weeklyQuest.completed ? '🏆 ' : '🎯 '}
-                {weeklyQuest.title}
-              </h2>
-
-              <p className="mt-2 text-slate-400">{weeklyQuest.description}</p>
-            </div>
-
-            <div className="rounded-xl border border-white/10 bg-white/5 px-5 py-4 text-center">
-              <p className="text-sm text-slate-400">Progress</p>
-              <p className="mt-1 text-3xl font-bold">
-                {weeklyQuest.current}/{weeklyQuest.target}
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-5">
-            <div className="mb-2 flex justify-between text-sm text-slate-400">
-              <span>Weekly progress</span>
-              <span>{Math.round(weeklyQuest.progressPercent)}%</span>
-            </div>
-
-            <Progress value={weeklyQuest.current} max={weeklyQuest.target} label="Weekly training goal" />
-
-            <div className="mt-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-              <p className="text-sm font-semibold">
-                {weeklyQuest.completed
-                  ? weeklyQuest.claimed
-                    ? 'Weekly quest reward already claimed.'
-                    : `Weekly quest completed. Claim +${weeklyQuest.rewardXP} XP.`
-                  : `${weeklyQuest.target - weeklyQuest.current} more workout${
-                      weeklyQuest.target - weeklyQuest.current !== 1 ? 's' : ''
-                    } to complete this quest.`}
-              </p>
-
-              <button
-                onClick={handleClaimReward}
-                disabled={claiming || !weeklyQuest.completed || weeklyQuest.claimed}
-                className={`rounded-lg px-4 py-2 font-semibold transition ${
-                  weeklyQuest.claimed
-                    ? 'cursor-not-allowed bg-green-700 text-white'
-                    : weeklyQuest.completed
-                    ? 'bg-yellow-500 text-slate-950 hover:bg-yellow-400'
-                    : 'cursor-not-allowed bg-slate-700 text-slate-400'
-                }`}
-              >
-                {weeklyQuest.claimed ? 'Claimed' : claiming ? 'Saving…' : 'Claim Reward'}
-              </button>
-            </div>
-          </div>
-          {feedback && <p className="mt-3" role={feedback.ok ? 'status' : 'alert'}>{feedback.text}</p>}
-        </section>
-      )}
-
-      {insights && (
-        <section className={`mt-6 ${cardStyle}`}>
-          <p className="text-sm uppercase tracking-widest text-yellow-400">
-            Progress Insights
-          </p>
-
-          <h2 className="mt-1 text-2xl font-bold">Training Analysis</h2>
-
-          {!insights.hasData ? (
-            <p className="mt-3 text-slate-400">{insights.message}</p>
-          ) : (
-            <div className="mt-5 grid gap-4 md:grid-cols-2">
-              <div className="rounded-xl border border-white/10 bg-white/5 p-4">
-                <p className="text-sm text-slate-400">Total Volume</p>
-                <p className="mt-1 text-2xl font-bold">
-                  {insights.totalVolume} kg
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-white/10 bg-white/5 p-4">
-                <p className="text-sm text-slate-400">Average Volume</p>
-                <p className="mt-1 text-2xl font-bold">
-                  {insights.averageVolume} kg
-                </p>
-              </div>
-
-              {insights.strongestLift && (
-                <div className="rounded-xl border border-white/10 bg-white/5 p-4 md:col-span-2">
-                  <p className="text-sm text-slate-400">Strongest Lift</p>
-                  <p className="mt-1 text-xl font-semibold capitalize">
-                    🏆 {insights.strongestLift.exercise.name} —{' '}
-                    {insights.strongestLift.bestWeightKg} kg
-                  </p>
-                </div>
-              )}
-
-              <div className="rounded-xl border border-yellow-400/20 bg-yellow-500/10 p-4 md:col-span-2">
-                <p className="text-sm font-semibold text-yellow-300">
-                  {insights.improvementMessage}
-                </p>
-              </div>
-            </div>
-          )}
-        </section>
-      )}
-
-      <section className="mt-6 grid gap-4 md:grid-cols-4">
-        {[
-          { label: 'Total XP', value: xp },
-          { label: 'Streak', value: streak },
-          { label: 'Quests', value: totalQuests },
-          { label: 'Exercises', value: totalExercises },
-        ].map((stat, i) => (
-          <motion.div
-            key={stat.label}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.1 }}
-            className="rounded-2xl border border-white/10 bg-slate-900/70 p-5 shadow-lg shadow-blue-950/10 backdrop-blur transition hover:scale-[1.02] hover:border-yellow-400/30"
-          >
-            <p className="text-sm text-slate-400">{stat.label}</p>
-            <h3 className="mt-2 text-2xl font-bold">{stat.value}</h3>
-          </motion.div>
-        ))}
-      </section>
-
-      <section className={`mt-6 ${cardStyle}`}>
-        <h2 className="mb-4 text-xl font-bold">XP From Recent Quests</h2>
-
-        {xpChartData.length === 0 ? (
-          <p className="text-slate-400">No data yet.</p>
-        ) : (
-          <div className="gq-chart-frame h-64 min-w-0">
-            <ResponsiveContainer>
-              <BarChart data={xpChartData}>
-                <XAxis dataKey="name" stroke="#94a3b8" />
-                <YAxis stroke="#94a3b8" />
-                <Tooltip />
-                <Bar dataKey="xp" fill="#facc15" radius={[8, 8, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        )}
-      </section>
-
-      <section className={`mt-6 ${cardStyle}`}>
-        <h2 className="mb-4 text-xl font-bold">Total Weight Lifted</h2>
-
-        {volumeChartData.length === 0 ? (
-          <p className="text-slate-400">No volume data yet.</p>
-        ) : (
-          <div className="gq-chart-frame h-64 min-w-0">
-            <ResponsiveContainer>
-              <BarChart data={volumeChartData}>
-                <XAxis dataKey="name" stroke="#94a3b8" />
-                <YAxis stroke="#94a3b8" />
-                <Tooltip />
-                <Bar dataKey="volume" fill="#eab308" radius={[8, 8, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        )}
-      </section>
-
-      <section className={`mt-6 ${cardStyle}`}>
-        <h2 className="text-xl font-bold">Recent Completed Quests</h2>
-
-        {completedWorkouts.length === 0 ? (
-          <p className="mt-3 text-slate-400">No quests completed yet.</p>
-        ) : (
-          <ul className="mt-4 space-y-3">
-            {completedWorkouts
-              .slice()
-              .reverse()
-              .slice(0, 5)
-              .map((workout) => (
-                <motion.li
-                  key={workout.id}
-                  initial={{ opacity: 0, x: -10 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  className="rounded-xl border border-white/10 bg-white/5 p-3 text-slate-300"
-                >
-                  {workout.routineName}{workout.xpEarned !== undefined && ` — +${workout.xpEarned} XP`}
-                </motion.li>
-              ))}
-          </ul>
-        )}
-      </section>
-    </motion.div>
+    </div>
   )
 }
-
-export default Dashboard

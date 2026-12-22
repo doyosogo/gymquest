@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { dashboardFixture } from '../fixtures/dashboardState.js'
 import { legacyValues } from '../fixtures/legacyStorage.js'
 
 const stateKey = 'gymquest:state:v1'
 const backupKey = 'gymquest:legacy-backup:v1'
 const preview = 'http://127.0.0.1:4177'
 const dev = 'http://127.0.0.1:4178'
-const output = resolve('docs/screenshots/milestone-06')
+const output = resolve('docs/screenshots/milestone-07')
 await mkdir(output, { recursive: true })
-await mkdir(resolve('node_modules/.cache/gymquest-m06'), { recursive: true })
-const downloads = await mkdtemp(resolve('node_modules/.cache/gymquest-m06/downloads-'))
+await mkdir(resolve('node_modules/.cache/gymquest-m07'), { recursive: true })
+const downloads = await mkdtemp(resolve('node_modules/.cache/gymquest-m07/downloads-'))
 
 const { webSocketDebuggerUrl } = await fetch('http://127.0.0.1:9227/json/version').then(result => result.json())
 const socket = new WebSocket(webSocketDebuggerUrl)
@@ -140,6 +141,7 @@ async function tab(context, origin = preview, seed = {}, options = {}) {
     },
     state: () => evaluate(`JSON.parse(localStorage.getItem('${stateKey}'))`),
     async shot(filename) {
+      await command('Page.bringToFront')
       await wait(450)
       const { data } = await command('Page.captureScreenshot', { format: 'png' })
       await writeFile(resolve(output, filename), Buffer.from(data, 'base64'))
@@ -196,7 +198,15 @@ async function log(page, weight) {
 try {
   const freshContext = await newContext()
   const fresh = await tab(freshContext)
-  await fresh.route('/create-workout', 'Create Workout')
+  await fresh.route('/', 'Build your first routine')
+  assert.deepEqual((await fresh.state()).routines, [])
+  await resize(fresh, 1440, 900)
+  await fresh.shot('dashboard-empty-desktop.png')
+  await resize(fresh, 390, 844)
+  await fresh.shot('dashboard-empty-mobile.png')
+  await fresh.js('document.querySelector(\'main a[href="/create-workout"]\').focus()')
+  await press(fresh, 'Enter', 13)
+  await fresh.until(includes('Create Workout'))
   assert.equal((await fresh.state()).completedSessions.length, 0)
   await fresh.fill('Workout name', 'Synthetic Strength Plan')
   await fresh.fill('Search exercise', 'rdl')
@@ -209,9 +219,7 @@ try {
   await checkContrast(fresh)
   assert.equal(await fresh.js('document.querySelector("input[type=search]").labels[0].textContent'), 'Search exercises')
   assert.equal(await fresh.js('document.querySelector("button[type=submit]").type'), 'submit')
-  await fresh.shot('plans-shell-desktop.png')
   await resize(fresh, 390, 844)
-  await fresh.shot('plans-shell-mobile.png')
   await fresh.js('[...document.querySelectorAll("button")].find(button => button.textContent === "More Info").focus()')
   await press(fresh, 'Enter', 13)
   await fresh.until('Boolean(document.querySelector("dialog[open]"))')
@@ -230,7 +238,12 @@ try {
   await fresh.click('Add')
   await fresh.click('Save Workout')
   await fresh.until(includes('Workout saved.'))
-  await fresh.link('Workouts', 'Workout Log')
+  await fresh.link('Dashboard', 'Ready to train.')
+  const firstRoutine = (await fresh.state()).routines[0].id
+  await fresh.js('document.querySelector(\'main a[href^="/workout-log?routine="]\').focus()')
+  await press(fresh, 'Enter', 13)
+  await fresh.until(includes('Workout Log'))
+  assert.equal(await fresh.js('new URLSearchParams(location.search).get("routine")'), firstRoutine)
   await log(fresh, '25.5')
   await fresh.click('Complete Quest', true)
   await fresh.until(includes('Quest completed! +60 XP'))
@@ -239,10 +252,10 @@ try {
   await fresh.until(includes('612 kg'))
   await fresh.link('Progress', 'Personal Records')
   await fresh.until(includes('25.5 kg'))
-  await fresh.link('Dashboard', 'Dashboard')
+  await fresh.link('Dashboard', 'Ready to train.')
   await fresh.until(includes('60 / 100 XP'))
   await fresh.reload('60 / 100 XP')
-  await fresh.until('document.querySelectorAll(".recharts-surface").length >= 2')
+  await fresh.until(includes('one session with recorded volume'))
   assert.equal(await fresh.js(`document.querySelector("progress[aria-label='Progress to next level']").value`), 60)
   for (const [width, height] of sizes) {
     const measurement = await resize(fresh, width, height)
@@ -267,14 +280,12 @@ try {
     assert.ok(shell.targetWidth >= 44 && shell.targetHeight >= 44)
     if (width >= 1280) assert.equal(shell.sidebar, 240)
     console.log('DASHBOARD', width, height, JSON.stringify({ ...measurement, ...shell }))
-    const capture = { 1440: 'dashboard-shell-desktop.png', 768: 'tablet-navigation.png',
-      390: 'dashboard-shell-mobile.png', 320: 'small-mobile-navigation.png' }[width]
-    if (capture) await fresh.shot(capture)
+
   }
   await resize(fresh, 1440, 520)
   assert.equal(await fresh.js('getComputedStyle(document.querySelector("header")).position'), 'static')
   await resize(fresh, 320, 568)
-  await fresh.link('Home', 'Dashboard')
+  await fresh.link('Home', 'Ready to train.')
   assert.equal(await fresh.js('location.pathname'), '/')
   await fresh.js(`document.querySelector("a[href='#main-content']").focus()`)
   assert.equal(await fresh.js('getComputedStyle(document.activeElement).outlineStyle'), 'solid')
@@ -287,8 +298,6 @@ try {
   await fresh.link('Workouts', 'Workout Log')
   assert.equal(await fresh.js('scrollY'), 0)
   assert.equal(await fresh.js('document.activeElement.id'), 'main-content')
-  await resize(fresh, 390, 844)
-  await fresh.shot('workouts-shell-mobile.png')
   await fresh.link('History', 'Workout History')
   assert.equal(await fresh.js(`document.querySelector("nav[aria-label='Main navigation'] [aria-current]").innerText.trim()`), 'Workouts')
   assert.equal(await fresh.js('document.querySelector("nav[aria-label=Workouts] [aria-current=page]").innerText.trim()'), 'History')
@@ -314,7 +323,6 @@ try {
   await fresh.js('scrollTo(0, 0)')
   await fresh.click('Local data')
   await fresh.until('Boolean(document.querySelector("dialog[open]"))')
-  await fresh.shot('data-management-mobile.png')
   await fresh.click('Export recovery copy')
   await fresh.until(includes('Backup download started.'))
   let normalExport
@@ -334,7 +342,7 @@ try {
   await fresh.link('Plans', 'Create Workout')
   await fresh.link('Progress', 'Personal Records')
   for (const [path, heading] of [
-    ['/dashboard', 'Dashboard'], ['/create-workout', 'Create Workout'], ['/workout-log', 'Workout Log'],
+    ['/dashboard', 'Ready to train.'], ['/create-workout', 'Create Workout'], ['/workout-log', 'Workout Log'],
     ['/history', 'Workout History'], ['/records', 'Personal Records'], ['/achievements', 'Achievements'],
     ['/welcome', 'Turn your workouts into RPG quests.'],
   ]) {
@@ -456,11 +464,19 @@ try {
   await fresh.click('Complete Quest')
   await second.until(includes('Saved data was refreshed from another tab.'))
   await second.until(includes('80 / 100 XP'))
+  await second.js(`window.testFailKey = '${stateKey}'`)
+  await second.click('Claim Reward')
+  await second.until(includes('GymQuest could not save the change'))
+  assert.equal((await second.state()).progression.xp, 180)
+  assert.equal((await second.state()).progression.rewardClaims.length, 0)
+  await second.js('window.testFailKey = null')
   await second.click('Claim Reward', true)
   await second.until(includes('Weekly quest reward claimed!'))
   assert.equal((await second.state()).progression.xp, 280)
   assert.equal((await second.state()).progression.rewardClaims.length, 1)
   assert.equal((await fresh.state()).progression.xp, 280)
+  await second.reload('Reward claimed')
+  assert.equal((await second.state()).progression.rewardClaims.length, 1)
   await second.js(`void navigator.locks.request('gymquest:persistence', () => new Promise(resolve => {
     window.releaseTestLock = resolve
   }))`)
@@ -483,6 +499,56 @@ try {
   assert.equal((await fresh.state()).completedSessions.length, 4)
   console.log('PASS two tabs: real Web Locks, storage event refresh, one weekly award, rejected stale queued write and successful retry')
 
+  const fixture = dashboardFixture()
+  const populated = await tab(await newContext(), preview, { [stateKey]: JSON.stringify(fixture) })
+  await populated.command('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
+  await populated.route('/dashboard', 'Upper Body A')
+  await populated.until('Boolean(document.querySelector(".recharts-surface"))')
+  assert.deepEqual(await populated.state(), fixture)
+  const shots = { 1440: 'dashboard-desktop.png', 768: 'dashboard-tablet.png',
+    390: 'dashboard-mobile.png', 320: 'dashboard-small-mobile.png' }
+  for (const [width, height] of sizes) {
+    await populated.command('Page.bringToFront')
+    await populated.command('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 768 })
+    await populated.reload('Upper Body A')
+    const measurement = await resize(populated, width, height)
+    const chartWidths = `[document.querySelector('.dash-chart .recharts-wrapper').getBoundingClientRect().width,
+      document.querySelector('.dash-chart').getBoundingClientRect().width]`
+    // Recharts observes the new container size asynchronously.
+    await populated.until(`(() => { const [plot, frame] = ${chartWidths}; return plot > 0 && Math.abs(plot - frame) <= 1 })()`)
+    const widths = await populated.js(chartWidths)
+    console.log('POPULATED', width, height, JSON.stringify({ ...measurement, chartWidth: widths[0] }))
+    if (shots[width]) await populated.shot(shots[width])
+  }
+  await resize(populated, 390, 844)
+  assert.ok(await populated.js(`document.querySelector('main a[href^="/workout-log?routine="]').getBoundingClientRect().bottom <
+    document.querySelector('nav[aria-label="Main navigation"]').getBoundingClientRect().top`))
+  for (const [path, heading] of [
+    ['/create-workout', 'Create Workout'], ['/history', 'Workout History'], ['/records', 'Personal Records'],
+  ]) {
+    await populated.js(`document.querySelector('main a[href="' + ${JSON.stringify(path)} + '"]').click()`)
+    await populated.until(includes(heading))
+    assert.equal(await populated.js('location.pathname'), path)
+    await populated.js('history.back()')
+    await populated.until('location.pathname === "/dashboard" && Boolean(document.getElementById("routine-heading"))')
+  }
+  await populated.js(`(() => {
+    const state = JSON.parse(localStorage.getItem('${stateKey}'))
+    state.routines.at(-1).name = 'SyntheticRoutine'.repeat(12)
+    state.routines.at(-1).entries[0].exercise.name = 'SyntheticExercise'.repeat(12)
+    state.progression.personalRecords[0].exercise.name = 'SyntheticRecord'.repeat(12)
+    state.progression.personalRecords[0].bestVolumeKg = 999999999.5
+    localStorage.setItem('${stateKey}', JSON.stringify(state))
+  })()`)
+  await populated.reload('SyntheticRoutine')
+  console.log('DASHBOARD LONG LABELS', JSON.stringify(await resize(populated, 320, 568)))
+
+  const eligible = await tab(await newContext(), preview, { [stateKey]: JSON.stringify(dashboardFixture({ eligible: true })) })
+  await eligible.route('/dashboard', 'Goal reached')
+  await resize(eligible, 1440, 900)
+  await eligible.shot('dashboard-weekly-goal-complete.png')
+  console.log('PASS dashboard: onboarding, suggested routine, secondary links, chart, seven viewports, long data and reward states')
+
   const showcase = await tab(await newContext(), dev)
   await showcase.route('/tests/fixtures/design/', 'Design system')
   for (const size of sizes) await resize(showcase, ...size)
@@ -499,7 +565,7 @@ try {
   console.log('PASS design: seven viewports, keyboard dialog, contrast, reduced motion and no showcase writes')
 
   const strict = await tab(await newContext(), dev)
-  await strict.route('/dashboard', 'No quests completed yet.')
+  await strict.route('/dashboard', 'Build your first routine')
   assert.deepEqual(await strict.js('window.testWrites'), [stateKey])
   assert.deepEqual(exceptions, [])
   assert.deepEqual(externalRequests, [])
