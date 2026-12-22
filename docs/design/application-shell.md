@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Dashboard on desktop, Home on mobile | `/` | `/dashboard` opens the same dashboard directly. |
 | Workouts | `/workout-log` | `/history` stays in the Workouts section. |
-| Plans | `/create-workout` | |
+| Plans | `/plans` | `/create-workout` creates a routine. `/plans/:routineId/edit` edits a saved routine. |
 | Progress | `/records` | |
 | Quests | `/achievements` | Weekly rewards remain on the Dashboard. |
 

@@ -5,7 +5,7 @@ import Icon from './ui/Icon.jsx'
 const destinations = [
   { label: 'Dashboard', compactLabel: 'Home', path: '/', related: ['/dashboard'], icon: House },
   { label: 'Workouts', path: '/workout-log', related: ['/history'], icon: Dumbbell },
-  { label: 'Plans', path: '/create-workout', icon: ClipboardList },
+  { label: 'Plans', path: '/plans', related: ['/create-workout'], icon: ClipboardList },
   { label: 'Progress', path: '/records', icon: ChartNoAxesColumnIncreasing },
   { label: 'Quests', path: '/achievements', icon: Trophy },
 ]
@@ -16,7 +16,7 @@ export default function Navbar() {
   return (
     <nav aria-label="Main navigation" className="gq-primary-nav">
       {destinations.map(({ label, compactLabel, path, related, icon }) => {
-        const current = path === pathname || related?.includes(pathname)
+        const current = path === pathname || related?.includes(pathname) || (path === '/plans' && pathname.startsWith('/plans/'))
         const currentValue = pathname === '/history' && current ? 'location' : current ? 'page' : undefined
         return (
           <Link key={path} to={path} aria-current={currentValue} className="gq-destination">

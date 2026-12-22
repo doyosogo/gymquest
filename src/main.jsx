@@ -1,6 +1,6 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import { BrowserRouter } from 'react-router-dom'
+import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import './index.css'
 import App from './App.jsx'
 import PersistenceProvider from './components/PersistenceProvider.jsx'
@@ -15,10 +15,11 @@ try {
 const store = createAppStore({ storage, locks: navigator.locks })
 
 
+const router = createBrowserRouter([{
+  path: '*',
+  element: <PersistenceProvider store={store} storage={storage}><App /></PersistenceProvider>,
+}])
+
 ReactDOM.createRoot(document.getElementById('root')).render(
-  <React.StrictMode>
-    <BrowserRouter>
-      <PersistenceProvider store={store} storage={storage}><App /></PersistenceProvider>
-    </BrowserRouter>
-  </React.StrictMode>,
+  <React.StrictMode><RouterProvider router={router} /></React.StrictMode>,
 )

@@ -28,6 +28,12 @@ Routines use stable UUIDs and ordered exercise slots. New routines retain the ex
 
 Session sources and observation kinds are paired. Imported `legacy` sessions use `legacy-aggregate`, the current logger writes `logged-aggregate` sessions with `aggregate` observations, and the individually recorded foundation path uses `recorded` sessions with `individual-sets`. The new aggregate discriminator extends the v1 contract. Earlier foundation readers reject it rather than overwriting the envelope. The current interface still records aggregate counts and invents no set events. Missing details in old history remain unknown. Original inconsistent legacy totals are retained as reported values in the envelope and raw backup.
 
+## Routine management
+
+The schema stays at v1. An ordered routine entry may include a `prescription` object with independently optional `setCount`, `reps` and `weightKg` fields. Sets and reps must be positive safe integers. Load must be finite and non-negative, including decimals and zero. An omitted field stays unspecified. These fields are template data. The aggregate logger continues to use only explicitly entered observations.
+
+Create, edit, duplicate and delete use the same exclusive-lock, revision and read-back pipeline as completion. A routine edit compares the original template with the saved template inside the mutation. Ordinary unrelated writes can refresh the view revision without requiring users to restart editing an unchanged template. An edit retains entry IDs through reordering. Duplication allocates independent routine and entry IDs. Delete and edit affect only templates, so all completed-session snapshots, records and progression remain intact. Existing v1 routines without targets remain valid. No migration is needed.
+
 ## Application operations and progression
 
 The current workout logger accepts positive whole set and repetition counts, decimal kg and genuine zero weights. Completely unfilled rows can remain unlogged for a partial completion. A partly filled row must be completed or cleared before saving. For example, a synthetic `3 × 8 × 25.5 kg` observation contributes 612 kg of external-load volume. Independent maxima for recorded weight and per-entry volume update under resolved exercise identities. Legacy name-keyed PRs are displayed separately. Best recorded weight is distinct from estimated one-repetition maximum.

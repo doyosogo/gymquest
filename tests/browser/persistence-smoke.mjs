@@ -8,10 +8,10 @@ const stateKey = 'gymquest:state:v1'
 const backupKey = 'gymquest:legacy-backup:v1'
 const preview = 'http://127.0.0.1:4177'
 const dev = 'http://127.0.0.1:4178'
-const output = resolve('docs/screenshots/milestone-07')
+const output = resolve('docs/screenshots/milestone-08')
 await mkdir(output, { recursive: true })
-await mkdir(resolve('node_modules/.cache/gymquest-m07'), { recursive: true })
-const downloads = await mkdtemp(resolve('node_modules/.cache/gymquest-m07/downloads-'))
+await mkdir(resolve('node_modules/.cache/gymquest-m08'), { recursive: true })
+const downloads = await mkdtemp(resolve('node_modules/.cache/gymquest-m08/downloads-'))
 
 const { webSocketDebuggerUrl } = await fetch('http://127.0.0.1:9227/json/version').then(result => result.json())
 const socket = new WebSocket(webSocketDebuggerUrl)
@@ -201,12 +201,10 @@ try {
   await fresh.route('/', 'Build your first routine')
   assert.deepEqual((await fresh.state()).routines, [])
   await resize(fresh, 1440, 900)
-  await fresh.shot('dashboard-empty-desktop.png')
   await resize(fresh, 390, 844)
-  await fresh.shot('dashboard-empty-mobile.png')
   await fresh.js('document.querySelector(\'main a[href="/create-workout"]\').focus()')
   await press(fresh, 'Enter', 13)
-  await fresh.until(includes('Create Workout'))
+  await fresh.until(includes('New routine'))
   assert.equal((await fresh.state()).completedSessions.length, 0)
   await fresh.fill('Workout name', 'Synthetic Strength Plan')
   await fresh.fill('Search exercise', 'rdl')
@@ -236,8 +234,8 @@ try {
   assert.equal(await fresh.js('document.activeElement.textContent'), 'More Info')
   await resize(fresh, 1440, 900)
   await fresh.click('Add')
-  await fresh.click('Save Workout')
-  await fresh.until(includes('Workout saved.'))
+  await fresh.click('Save routine')
+  await fresh.until('location.pathname === "/plans" && document.body.innerText.includes("Synthetic Strength Plan")')
   await fresh.link('Dashboard', 'Ready to train.')
   const firstRoutine = (await fresh.state()).routines[0].id
   await fresh.js('document.querySelector(\'main a[href^="/workout-log?routine="]\').focus()')
@@ -339,10 +337,10 @@ try {
   await fresh.js('document.querySelector("dialog a[href=\'/welcome\']").click()')
   await fresh.until('location.pathname === "/welcome" && !document.querySelector("dialog[open]")')
   await fresh.link('Quests', 'Achievements')
-  await fresh.link('Plans', 'Create Workout')
+  await fresh.link('Plans', 'Plans')
   await fresh.link('Progress', 'Personal Records')
   for (const [path, heading] of [
-    ['/dashboard', 'Ready to train.'], ['/create-workout', 'Create Workout'], ['/workout-log', 'Workout Log'],
+    ['/dashboard', 'Ready to train.'], ['/create-workout', 'New routine'], ['/workout-log', 'Workout Log'],
     ['/history', 'Workout History'], ['/records', 'Personal Records'], ['/achievements', 'Achievements'],
     ['/welcome', 'Turn your workouts into RPG quests.'],
   ]) {
@@ -399,15 +397,15 @@ try {
   await log(old, '10')
   await old.click('Complete Quest')
   await old.until(includes('Quest completed! +10 XP'))
-  await old.link('Plans', 'Create Workout')
+  await old.route('/create-workout', 'New routine')
   await old.fill('Workout name', 'New local plan')
   await old.fill('Search exercise', 'rdl')
   await old.click('Search')
   await old.until('document.querySelector("h3")?.textContent === "Romanian deadlift"')
   await old.click('Add')
-  await old.click('Save Workout')
-  await old.until(includes('Workout saved.'))
-  await old.reload('Create Workout')
+  await old.click('Save routine')
+  await old.until('location.pathname === "/plans" && document.body.innerText.includes("New local plan")')
+  await old.reload('New local plan')
   const combined = await old.state()
   assert.deepEqual(combined.completedSessions.slice(0, 2), originalHistory)
   assert.equal(combined.completedSessions.length, 3)
@@ -475,6 +473,8 @@ try {
   assert.equal((await second.state()).progression.xp, 280)
   assert.equal((await second.state()).progression.rewardClaims.length, 1)
   assert.equal((await fresh.state()).progression.xp, 280)
+  await fresh.command('Page.bringToFront')
+  await fresh.until(`document.querySelector('.gq-sidebar-progress').textContent.includes('80 / 100 XP')`)
   await second.reload('Reward claimed')
   assert.equal((await second.state()).progression.rewardClaims.length, 1)
   await second.js(`void navigator.locks.request('gymquest:persistence', () => new Promise(resolve => {
@@ -505,8 +505,6 @@ try {
   await populated.route('/dashboard', 'Upper Body A')
   await populated.until('Boolean(document.querySelector(".recharts-surface"))')
   assert.deepEqual(await populated.state(), fixture)
-  const shots = { 1440: 'dashboard-desktop.png', 768: 'dashboard-tablet.png',
-    390: 'dashboard-mobile.png', 320: 'dashboard-small-mobile.png' }
   for (const [width, height] of sizes) {
     await populated.command('Page.bringToFront')
     await populated.command('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 768 })
@@ -518,13 +516,12 @@ try {
     await populated.until(`(() => { const [plot, frame] = ${chartWidths}; return plot > 0 && Math.abs(plot - frame) <= 1 })()`)
     const widths = await populated.js(chartWidths)
     console.log('POPULATED', width, height, JSON.stringify({ ...measurement, chartWidth: widths[0] }))
-    if (shots[width]) await populated.shot(shots[width])
   }
   await resize(populated, 390, 844)
   assert.ok(await populated.js(`document.querySelector('main a[href^="/workout-log?routine="]').getBoundingClientRect().bottom <
     document.querySelector('nav[aria-label="Main navigation"]').getBoundingClientRect().top`))
   for (const [path, heading] of [
-    ['/create-workout', 'Create Workout'], ['/history', 'Workout History'], ['/records', 'Personal Records'],
+    ['/plans', 'Plans'], ['/history', 'Workout History'], ['/records', 'Personal Records'],
   ]) {
     await populated.js(`document.querySelector('main a[href="' + ${JSON.stringify(path)} + '"]').click()`)
     await populated.until(includes(heading))
@@ -546,8 +543,192 @@ try {
   const eligible = await tab(await newContext(), preview, { [stateKey]: JSON.stringify(dashboardFixture({ eligible: true })) })
   await eligible.route('/dashboard', 'Goal reached')
   await resize(eligible, 1440, 900)
-  await eligible.shot('dashboard-weekly-goal-complete.png')
   console.log('PASS dashboard: onboarding, suggested routine, secondary links, chart, seven viewports, long data and reward states')
+
+  const planningContext = await newContext()
+  const planning = await tab(planningContext)
+  const reduce = { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }
+  await planning.command('Emulation.setEmulatedMedia', reduce)
+  await planning.route('/', 'Build your first routine')
+  await planning.link('Plans', 'Plans')
+  await planning.until(includes('No routines yet'))
+  for (const [width, height, name] of [[1440, 900, 'plans-empty-desktop'], [390, 844, 'plans-empty-mobile']]) {
+    await resize(planning, width, height)
+    await planning.shot(name + '.png')
+  }
+  const mainLink = (page, path) => page.js(`document.querySelector('main a[href="' + ${JSON.stringify(path)} + '"]').click()`)
+  const add = async query => {
+    await planning.fill('Search exercise', query)
+    await planning.click('Search')
+    await planning.click('Add')
+  }
+  const savePlan = async title => {
+    await planning.click('Save routine')
+    await planning.until(`location.pathname === "/plans" && ${includes(title)}`)
+  }
+  await mainLink(planning, '/create-workout')
+  await planning.until(includes('New routine'))
+  await planning.fill('Workout name', 'Upper Body A')
+  await add('barbell bench press')
+  await add('seated cable row')
+  await add('dumbbell shoulder press')
+  await planning.fill('Sets', '3')
+  await planning.fill('Reps', '8')
+  await planning.fill('Load', '60.5')
+  await planning.fill('Load', '0', 1)
+  await savePlan('Upper Body A')
+  await planning.reload('Upper Body A')
+  const upper = (await planning.state()).routines[0]
+  assert.deepEqual(upper.entries[0].prescription, { setCount: 3, reps: 8, weightKg: 60.5 })
+  assert.deepEqual(upper.entries[1].prescription, { weightKg: 0 })
+  assert.equal(upper.entries[2].prescription, undefined)
+  await planning.route('/', 'Upper Body A')
+  const editUpper = '/plans/' + encodeURIComponent(upper.id) + '/edit'
+  await planning.route(editUpper, 'Edit routine')
+  assert.equal(await planning.js('document.querySelector("nav a[aria-current=page]").textContent.trim()'), 'Plans')
+  const unloadBlocked = `(() => {
+    const event = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(event)
+    return event.defaultPrevented
+  })()`
+  assert.equal(await planning.js(unloadBlocked), false)
+  await planning.fill('Workout name', 'Upper Body B')
+  assert.equal(await planning.js(unloadBlocked), true)
+  await planning.fill('Reps', '10')
+  await planning.click('Remove Dumbbell shoulder press')
+  await add('lat pulldown')
+  assert.equal(await planning.js(`document.querySelector('[aria-label="Move Barbell bench press up"]').disabled`), true)
+  await planning.js(`document.querySelector('[aria-label="Move Seated cable row up"]').focus()`)
+  await press(planning, 'Enter', 13)
+  await planning.js(`document.querySelector('main footer a[href="/plans"]').click()`)
+  await planning.until(includes('Discard unsaved changes?'))
+  await planning.click('Keep editing')
+  assert.equal(await planning.js('document.querySelector("input[placeholder^=Workout]").value'), 'Upper Body B')
+  await planning.js(`window.testFailKey = '${stateKey}'`)
+  await planning.click('Save routine')
+  await planning.until(includes('could not save the change'))
+  assert.equal((await planning.state()).routines[0].name, 'Upper Body A')
+  assert.equal(await planning.js('document.querySelector("input[placeholder^=Workout]").value'), 'Upper Body B')
+  await planning.js('window.testFailKey = null')
+  await savePlan('Upper Body B')
+  await planning.reload('Upper Body B')
+  const edited = (await planning.state()).routines[0]
+  assert.equal(edited.id, upper.id)
+  assert.deepEqual(edited.entries.map(entry => entry.exercise.name), ['Seated cable row', 'Barbell bench press', 'Lat pulldown'])
+  assert.equal(edited.entries[1].prescription.reps, 10)
+  await planning.click('Duplicate Upper Body B')
+  await planning.until(includes('Upper Body B (copy)'))
+  const copy = (await planning.state()).routines[1]
+  assert.notEqual(copy.id, upper.id)
+  assert.notEqual(copy.entries[0].id, edited.entries[0].id)
+  assert.deepEqual(copy.entries.map(entry => entry.prescription), edited.entries.map(entry => entry.prescription))
+  await mainLink(planning, '/plans/' + encodeURIComponent(copy.id) + '/edit')
+  await planning.until(includes('Edit routine'))
+  await planning.fill('Workout name', 'Independent copy')
+  await savePlan('Independent copy')
+  assert.deepEqual((await planning.state()).routines[0], edited)
+  await mainLink(planning, '/workout-log?routine=' + encodeURIComponent(upper.id))
+  await planning.until(includes('Workout Log'))
+  await log(planning, '20')
+  await planning.click('Complete Quest')
+  await planning.until(includes('Quest completed!'))
+  const trained = await planning.state()
+  await planning.link('Plans', 'Plans')
+  await planning.click('Delete Upper Body B')
+  await planning.until(includes('Completed workouts and personal records stay available'))
+  await planning.click('Cancel')
+  assert.equal((await planning.state()).routines.length, 2)
+  await planning.click('Delete Upper Body B')
+  await planning.click('Delete routine')
+  await planning.until(includes('Routine deleted.'))
+  const afterDelete = await planning.state()
+  assert.deepEqual(afterDelete.completedSessions, trained.completedSessions)
+  assert.deepEqual(afterDelete.progression, trained.progression)
+  await planning.route('/', 'Independent copy')
+  assert.ok(!(await planning.js(includes('Suggested routine · Upper Body B'))))
+  await planning.route(editUpper, 'Routine unavailable')
+  const copyPath = '/plans/' + encodeURIComponent(copy.id) + '/edit'
+  await planning.route('/plans', 'Independent copy')
+  await mainLink(planning, copyPath)
+  await planning.until(includes('Edit routine'))
+  await planning.fill('Workout name', 'Local draft')
+  await planning.js('history.back()')
+  await planning.until(includes('Discard unsaved changes?'))
+  await planning.click('Discard changes')
+  await planning.until('location.pathname === "/plans"')
+  await mainLink(planning, copyPath)
+  await planning.until(includes('Edit routine'))
+  await planning.fill('Workout name', 'Keep local draft')
+  const editorPeer = await tab(planningContext)
+  await editorPeer.route(copyPath, 'Edit routine')
+  await editorPeer.fill('Workout name', 'Peer routine')
+  await editorPeer.click('Save routine')
+  await editorPeer.until(includes('Peer routine'))
+  await planning.until(includes('This routine changed in another tab'))
+  assert.equal(await planning.js('document.querySelector("input[placeholder^=Workout]").value'), 'Keep local draft')
+  assert.equal(await planning.js('[...document.querySelectorAll("button")].find(button => button.textContent === "Save routine").disabled'), true)
+
+  const legacyRoutine = (await old.state()).routines[0]
+  await old.route('/plans/' + encodeURIComponent(legacyRoutine.id) + '/edit', 'Edit routine')
+  await old.until(includes(legacyRoutine.entries[0].exercise.name))
+  const oldBefore = await old.state()
+  await old.fill('Workout name', 'Updated imported routine')
+  await old.click('Save routine')
+  await old.until(includes('Updated imported routine'))
+  const oldAfter = await old.state()
+  assert.deepEqual(oldAfter.completedSessions, oldBefore.completedSessions)
+  assert.deepEqual(oldAfter.routines[0].entries, oldBefore.routines[0].entries)
+  console.log('PASS routines: prescriptions, edit, ordering, duplication, deletion, history, dirty navigation, failed save and stale edit')
+
+  const visualFixture = dashboardFixture()
+  for (const routine of visualFixture.routines) {
+    for (const [index, entry] of routine.entries.entries()) {
+      entry.prescription = { setCount: 3, reps: index ? 10 : 8, weightKg: [60, 45, 20][index] }
+    }
+  }
+  const visual = await tab(await newContext(), preview, { [stateKey]: JSON.stringify(visualFixture) })
+  await visual.command('Emulation.setEmulatedMedia', reduce)
+  await visual.route('/plans', 'Upper Body A')
+  for (const [width, height] of sizes) {
+    console.log('PLANS OVERVIEW', width, height, JSON.stringify(await resize(visual, width, height)))
+    if (width === 1440 || width === 390) await visual.shot(`plans-${width === 1440 ? 'desktop' : 'mobile'}.png`)
+  }
+  await resize(visual, 1440, 900)
+  await visual.click('Delete Upper Body A')
+  await visual.until(includes('Delete Upper Body A?'))
+  await visual.shot('routine-delete-confirmation.png')
+  await press(visual, 'Escape', 27)
+  await visual.until('!document.querySelector("dialog[open]")')
+  assert.equal(await visual.js('document.activeElement.getAttribute("aria-label")'), 'Delete Upper Body A')
+  const visualUpper = visualFixture.routines.at(-1)
+  await mainLink(visual, '/plans/' + encodeURIComponent(visualUpper.id) + '/edit')
+  await visual.until(includes('Edit routine'))
+  const captures = { 1440: 'desktop', 390: 'mobile', 320: 'small-mobile' }
+  for (const [width, height] of sizes) {
+    console.log('ROUTINE EDITOR', width, height, JSON.stringify(await resize(visual, width, height)))
+    if (captures[width]) await visual.shot(`routine-editor-${captures[width]}.png`)
+  }
+  assert.ok(await visual.js('document.querySelector(".plan-entry-heading button").getBoundingClientRect().height >= 44'))
+  await visual.js('window.scrollTo(0, document.body.scrollHeight)')
+  await visual.until(`document.querySelector('footer button').getBoundingClientRect().bottom <
+    document.querySelector('nav[aria-label="Main navigation"]').getBoundingClientRect().top`)
+  await resize(visual, 390, 844)
+  await visual.fill('Search exercise', 'leg press')
+  await visual.click('Search')
+  await visual.until(includes('Leg press'))
+  await visual.js('document.querySelector(".plan-picker").scrollIntoView({ block: "center" })')
+  await visual.shot('exercise-picker-mobile.png')
+  await visual.js(`(() => {
+    const state = JSON.parse(localStorage.getItem('${stateKey}'))
+    state.routines.at(-1).name = 'SyntheticRoutine'.repeat(15)
+    state.routines.at(-1).entries[0].exercise.name = 'SyntheticExercise'.repeat(15)
+    localStorage.setItem('${stateKey}', JSON.stringify(state))
+  })()`)
+  await visual.reload('SyntheticExercise')
+  console.log('EDITOR LONG LABELS', JSON.stringify(await resize(visual, 320, 568)))
+  await visual.route('/plans', 'SyntheticExercise')
+  console.log('PLANS LONG LABELS', JSON.stringify(await resize(visual, 320, 568)))
+  console.log('PASS Plans and editor: seven viewports, accessible confirmation focus and mobile action clearance')
 
   const showcase = await tab(await newContext(), dev)
   await showcase.route('/tests/fixtures/design/', 'Design system')

@@ -312,3 +312,25 @@
     .dash-metrics dt .gq-icon { display: none; }
   }
 }
+
+@layer components {
+  .plan-layout { display: grid; min-width: 0; gap: var(--space-4); overflow-wrap: anywhere; }
+  .plan-header, .plan-entry-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+  .plan-header p { margin-top: var(--space-2); }
+  .plan-grid, .plan-editor { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .plan-card { display: grid; min-width: 0; align-content: start; gap: var(--space-3); padding: var(--space-4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-panel); }
+  .plan-grid { align-items: stretch; }
+  .plan-preview { display: grid; gap: var(--space-1); color: var(--secondary); font-size: var(--type-small); }
+  .plan-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+  .plan-empty { justify-items: start; max-width: 44rem; border-inline-start: 3px solid var(--accent); }
+  .plan-empty > .gq-icon { color: var(--accent); }
+  .plan-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); align-items: end; }
+  .plan-targets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+  .plan-targets input { padding-inline: var(--space-2); font-variant-numeric: tabular-nums; }
+  .plan-results li { padding-block: var(--space-3); border-top: 1px solid var(--border); }
+  .plan-editor-footer { border-top: 1px solid var(--border); padding-top: var(--space-3); }
+  @variant tablet {
+    .plan-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .plan-editor { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  }
+}

@@ -9,17 +9,53 @@ export function prepareRoutine(state, id, name, exercises) {
       !Array.from(exercises).every(exercise => isObject(exercise) && isText(exercise.name))) {
     return { ok: false, code: 'invalid-routine' }
   }
-  const routine = {
-    id, name: name.trim(),
-    entries: exercises.map((exercise, index) => {
-      const local = typeof exercise.id === 'string' && /^local:[a-z0-9-]+$/.test(exercise.id)
-      const snapshot = snapshotExercise(exercise, !local)
-      if (local) snapshot.exerciseId = exercise.id
-      return { id: `${id}:entry:${index}`, exercise: snapshot, catalog: exercise }
-    }),
+  return prepareRoutineChange(state, {
+    id, name, entries: exercises.map((exercise, index) => routineEntry(exercise, `${id}:entry:${index}`)),
+  })
+}
+
+export function routineEntry(exercise, id) {
+  const local = typeof exercise.id === 'string' && /^local:[a-z0-9-]+$/.test(exercise.id)
+  const snapshot = snapshotExercise(exercise, !local)
+  if (local) snapshot.exerciseId = exercise.id
+  return { id, exercise: snapshot, catalog: exercise }
+}
+
+export function sameRoutine(left, right) {
+  return JSON.stringify(left) === JSON.stringify(right)
+}
+
+export function moveRoutineEntry(entries, index, offset) {
+  const target = index + offset
+  if (![-1, 1].includes(offset) || !isCount(index) || index >= entries.length ||
+      target < 0 || target >= entries.length) return entries
+  const next = [...entries]
+  next[index] = entries[target]
+  next[target] = entries[index]
+  return next
+}
+
+export function prepareRoutineChange(state, { id, base, name, entries, action = 'save' }) {
+  const current = state.routines.find(routine => routine.id === (base?.id ?? id))
+  if (base && !sameRoutine(base, current)) return { ok: false, code: 'routine-changed' }
+  if (action !== 'save' && !base) return { ok: false, code: 'invalid-routine' }
+  if (action === 'delete') {
+    return { ok: true, state: { ...state, routines: state.routines.filter(routine => routine.id !== base.id) } }
   }
-  if (!routineIsValid(routine)) return { ok: false, code: 'invalid-routine' }
-  return { ok: true, state: { ...state, routines: [...state.routines, routine] } }
+  if (action === 'duplicate') {
+    if (state.routines.some(routine => routine.id === id)) return { ok: false, code: 'already-saved' }
+    const copy = { id, name: `${current.name} (copy)`, entries: current.entries.map((entry, index) =>
+      ({ ...entry, id: `${id}:entry:${index}` })) }
+    if (!routineIsValid(copy)) return { ok: false, code: 'invalid-routine' }
+    return { ok: true, state: { ...state, routines: [...state.routines, structuredClone(copy)] } }
+  }
+  if (action !== 'save' || (base && base.id !== id)) return { ok: false, code: 'invalid-routine' }
+  if (!base && current) return { ok: false, code: 'already-saved' }
+  const routine = { ...current, id, name: typeof name === 'string' ? name.trim() : name, entries }
+  if (!routineIsValid(routine) || !entries.length) return { ok: false, code: 'invalid-routine' }
+  const saved = structuredClone(routine)
+  const routines = base ? state.routines.map(item => item.id === id ? saved : item) : [...state.routines, saved]
+  return { ok: true, state: { ...state, routines } }
 }
 
 export function prepareAggregateWorkout(state, { id, routineId, logs }, today) {

@@ -89,11 +89,19 @@ function observationIsValid(observation) {
 const entryIsValid = entry => isObject(entry) && isId(entry.id) && exerciseIsValid(entry.exercise)
 const supportedAlias = value => value === undefined || isText(value) || isCount(value)
 
+export function prescriptionIsValid(value) {
+  return isObject(value) &&
+    (value.setCount === undefined || isPositiveCount(value.setCount)) &&
+    (value.reps === undefined || isPositiveCount(value.reps)) &&
+    (value.weightKg === undefined || isAmount(value.weightKg))
+}
+
 export function routineIsValid(routine) {
   return isObject(routine) && isId(routine.id) && isText(routine.name) &&
     supportedAlias(routine.legacyId) &&
     uniqueRows(routine.entries, entry => entryIsValid(entry) &&
-      (entry.catalog === undefined || isObject(entry.catalog)))
+      (entry.catalog === undefined || isObject(entry.catalog)) &&
+      (entry.prescription === undefined || prescriptionIsValid(entry.prescription)))
 }
 
 export function recordedEntriesAreValid(entries, active = false) {

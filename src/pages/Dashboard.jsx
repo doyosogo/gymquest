@@ -31,7 +31,7 @@ function TrainingAction({ routine }) {
             <Link to={`/workout-log?routine=${encodeURIComponent(routine.id)}`} className="gq-button" data-variant="primary">
               <Icon as={Play} /> Open workout log
             </Link>
-            <Link to="/create-workout" className="gq-button" data-variant="ghost">View Plans <Icon as={ArrowRight} /></Link>
+            <Link to="/plans" className="gq-button" data-variant="ghost">View Plans <Icon as={ArrowRight} /></Link>
           </div>
         </>
       ) : (

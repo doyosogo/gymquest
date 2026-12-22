@@ -4,7 +4,7 @@ The approved desktop concept informed the monochrome ridge, prominent routine ac
 
 The hero uses an original hand-authored local SVG, `src/assets/dashboard-ridge.svg`. Its layered paths and ridge lines are decorative and hidden from assistive technology. No photography, concept-image crop or remote asset is used.
 
-The suggestion uses the last usable routine in saved order, including its exercise count and up to three exercise names. The URL query opens that routine in the existing aggregate logger. All routines and Plans stay accessible. An empty installation offers Create routine. Rendering the dashboard does not seed or schedule training.
+The suggestion uses the last usable routine in saved order, including its exercise count and up to three exercise names. The URL query opens that routine in the existing aggregate logger. All routines stays available in the logger. View Plans opens the saved-routine overview at `/plans`. An empty installation offers Create routine at `/create-workout`. Rendering the dashboard does not seed or schedule training.
 
 | Display | Source and meaning |
 | --- | --- |

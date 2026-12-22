@@ -25,6 +25,7 @@ export function persistenceMessage(code) {
     'recovery-review-required': 'Review the migration issues before confirming.',
     'already-completed': 'This workout was already saved.',
     'already-saved': 'This routine was already saved.',
+    'routine-changed': 'This routine changed in another tab or was removed. Your draft has not been overwritten. Copy any changes you want to keep before reopening the routine.',
     'invalid-routine': 'Enter a routine name and select at least one valid exercise.',
     'invalid-log': 'Enter positive whole sets and reps, and a weight of zero or more for every exercise you log.',
     'empty-log': 'Log at least one exercise first.',

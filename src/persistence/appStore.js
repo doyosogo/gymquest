@@ -2,7 +2,7 @@ import { redactRecoveryValue } from '../utils/recoveryPrivacy.js'
 import { BACKUP_KEY, emptyState } from './model.js'
 import { LEGACY_KEYS } from './migration.js'
 import { createPersistence } from './repository.js'
-import { prepareAggregateWorkout, prepareRoutine } from './appOperations.js'
+import { prepareAggregateWorkout, prepareRoutine, prepareRoutineChange } from './appOperations.js'
 import { prepareWeeklyClaim } from '../utils/questUtils.js'
 
 const LOCK_NAME = 'gymquest:persistence'
@@ -156,6 +156,7 @@ export function createAppStore({ storage, locks, now = () => new Date() } = {}) 
     confirmMigration,
     exportBackup,
     saveRoutine: (revision, input) => mutate(revision, state => prepareRoutine(state, input.id, input.name, input.exercises)),
+    changeRoutine: (revision, input) => mutate(revision, state => prepareRoutineChange(state, input)),
     completeWorkout: (revision, input) => mutate(revision, (state, today) => prepareAggregateWorkout(state, input, today)),
     claimWeekly: (revision, periodId) => mutate(revision, (state, today) => prepareWeeklyClaim(state, periodId, today)),
   }

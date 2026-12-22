@@ -30,8 +30,8 @@ export default function AppShell({ children }) {
   const [dataOpen, setDataOpen] = useState(false)
   const ready = view.phase === 'ready'
   const workouts = pathname === '/workout-log' || pathname === '/history'
-  const width = !ready ? 'reading' : pathname === '/create-workout' ? 'form' :
-    pathname === '/' || pathname === '/dashboard' ? 'wide' : 'standard'
+  const width = !ready ? 'reading' :
+    ['/', '/dashboard', '/plans', '/create-workout'].includes(pathname) || pathname.startsWith('/plans/') ? 'wide' : 'standard'
 
   useEffect(() => {
     const original = window.history.scrollRestoration
