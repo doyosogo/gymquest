@@ -327,10 +327,31 @@
   .plan-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); align-items: end; }
   .plan-targets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
   .plan-targets input { padding-inline: var(--space-2); font-variant-numeric: tabular-nums; }
-  .plan-results li { padding-block: var(--space-3); border-top: 1px solid var(--border); }
   .plan-editor-footer { border-top: 1px solid var(--border); padding-top: var(--space-3); }
   @variant tablet {
     .plan-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .plan-editor { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  }
+}
+
+@layer components {
+  .exercise-discovery { display: grid; gap: var(--space-3); min-width: 0; }
+  .exercise-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+  .exercise-filters select { padding-inline: var(--space-2); }
+  .exercise-result-bar { display: flex; min-height: var(--control-height); flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+  .exercise-results { display: grid; gap: 0 var(--space-5); }
+  .exercise-result { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-2); min-width: 0; padding-block: var(--space-3); border-top: 1px solid var(--border); }
+  .exercise-result > div:first-child { min-width: 0; }
+  .exercise-result .gq-meta + .gq-meta { margin-top: var(--space-1); }
+  .exercise-detail-fields, .exercise-detail-instructions { overflow-wrap: anywhere; }
+  @media (width < 24rem) {
+    .exercise-library { gap: var(--space-3); }
+    .exercise-library .plan-header { gap: var(--space-2); }
+    .exercise-library .plan-header p { margin-top: var(--space-1); }
+    .exercise-library .exercise-result-bar { min-height: var(--space-8); }
+  }
+  @variant tablet {
+    .exercise-library .plan-search, .exercise-library .exercise-filters { max-width: 42rem; }
+    .exercise-library .exercise-results { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 }

@@ -6,9 +6,9 @@ Before Milestone 04, `src/utils/exerciseApi.js` sent a Vite-exposed credential i
 
 The application now searches bundled data. The old search module, request headers and remote image construction were removed. Exercise details render text and never load a saved media URL. There is no exercise-service fallback. The normal app requires no environment setup. `.gitignore` ignores `.env` and all `.env.*` variants, including example filenames. Existing local files are preserved. An owner who configured a real key should review prior deployments, shared builds and service usage logs, and rotate or revoke it if it could have been served. The milestone does not access provider accounts or verify past exposure.
 
-## Starter catalog and legacy compatibility
+## Local catalog and legacy compatibility
 
-`src/data/exercises.js` contains 35 common movements covering chest, back, shoulders, legs, arms and core. Its text cues were written for GymQuest from general exercise knowledge. No provider description, image, GIF or video was copied into the catalog. Search ranks exact names and aliases first, then partial matches, and handles punctuation and case. It works locally after application assets have loaded. Full offline launch would require a separate caching design. There are no bundled demonstration media.
+The bundled Exercise Library expanded from 35 to 171 movements in Milestone 09. Its text cues were written for GymQuest from general exercise knowledge. The library uses local search and contains no provider descriptions or demonstration media. Full offline launch would require a separate caching design. See the [exercise library design](../design/exercise-library.md) for the current catalog and search rules.
 
 Persisted `local:` exercise IDs are distinct from `exercisedb:` provider identities. Keep a local slug stable if its label or instructions change. The versioned schema, migration records and content of original backups are unchanged. Existing routines can still be logged and saved instructions can be read through More Info. Existing workout and PR snapshots are retained. Exercise details display metadata as text, omit links and ignore stored media fields. Names do not establish a relationship between exercises or legacy PRs.
 

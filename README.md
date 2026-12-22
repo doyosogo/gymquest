@@ -9,7 +9,7 @@ I built this project to improve my React skills while creating something that I 
 ## Features
 
 - Create custom workout plans
-- Search 35 bundled exercises by name or alias
+- Browse 171 bundled exercises and filter by muscle group and equipment
 - View exercise details and text instructions
 - Log workouts with sets, reps, and weight
 - Earn XP for completed workouts
@@ -35,7 +35,7 @@ I built this project to improve my React skills while creating something that I 
 
 ### Exercise catalog
 
-The bundled starter catalog covers common chest, back, shoulder, leg, arm and core movements. Search runs locally once the app has loaded. Exercise details use original text instructions and require no external media.
+The bundled exercise library covers common gym and conditioning movements. Search runs locally once the app has loaded. Exercise details use original text instructions and require no external media.
 
 ### Storage
 
@@ -43,7 +43,7 @@ The bundled starter catalog covers common chest, back, shoulder, leg, arm and co
 
 ## How It Works
 
-1. Create a workout plan using exercises from the bundled starter catalog.
+1. Create a workout plan using exercises from the bundled library.
 2. Complete your workout and log sets, reps, and weight.
 3. Earn XP based on completed exercises.
 4. Level up your profile and improve your streak.

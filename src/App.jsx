@@ -6,6 +6,7 @@ import PersistenceStatus from './components/PersistenceStatus.jsx'
 
 import Home from './pages/Home'
 import Dashboard from './pages/Dashboard'
+import ExerciseLibrary from './pages/ExerciseLibrary.jsx'
 import Plans from './pages/Plans.jsx'
 import CreateWorkout from './pages/CreateWorkout'
 import WorkoutLog from './pages/WorkoutLog'
@@ -30,6 +31,7 @@ function App() {
             <Route path="/" element={<Dashboard />} />
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/welcome" element={<Home />} />
+            <Route path="/exercises" element={<ExerciseLibrary />} />
             <Route path="/plans" element={<Plans />} />
             <Route path="/plans/:routineId/edit" element={<CreateWorkout />} />
             <Route path="/create-workout" element={<CreateWorkout />} />

@@ -5,7 +5,7 @@ import Icon from './ui/Icon.jsx'
 const destinations = [
   { label: 'Dashboard', compactLabel: 'Home', path: '/', related: ['/dashboard'], icon: House },
   { label: 'Workouts', path: '/workout-log', related: ['/history'], icon: Dumbbell },
-  { label: 'Plans', path: '/plans', related: ['/create-workout'], icon: ClipboardList },
+  { label: 'Plans', path: '/plans', related: ['/create-workout', '/exercises'], icon: ClipboardList },
   { label: 'Progress', path: '/records', icon: ChartNoAxesColumnIncreasing },
   { label: 'Quests', path: '/achievements', icon: Trophy },
 ]

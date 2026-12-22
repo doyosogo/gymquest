@@ -8,10 +8,10 @@ const stateKey = 'gymquest:state:v1'
 const backupKey = 'gymquest:legacy-backup:v1'
 const preview = 'http://127.0.0.1:4177'
 const dev = 'http://127.0.0.1:4178'
-const output = resolve('docs/screenshots/milestone-08')
+const output = resolve('docs/screenshots/milestone-09')
 await mkdir(output, { recursive: true })
-await mkdir(resolve('node_modules/.cache/gymquest-m08'), { recursive: true })
-const downloads = await mkdtemp(resolve('node_modules/.cache/gymquest-m08/downloads-'))
+await mkdir(resolve('node_modules/.cache/gymquest-m09'), { recursive: true })
+const downloads = await mkdtemp(resolve('node_modules/.cache/gymquest-m09/downloads-'))
 
 const { webSocketDebuggerUrl } = await fetch('http://127.0.0.1:9227/json/version').then(result => result.json())
 const socket = new WebSocket(webSocketDebuggerUrl)
@@ -552,10 +552,6 @@ try {
   await planning.route('/', 'Build your first routine')
   await planning.link('Plans', 'Plans')
   await planning.until(includes('No routines yet'))
-  for (const [width, height, name] of [[1440, 900, 'plans-empty-desktop'], [390, 844, 'plans-empty-mobile']]) {
-    await resize(planning, width, height)
-    await planning.shot(name + '.png')
-  }
   const mainLink = (page, path) => page.js(`document.querySelector('main a[href="' + ${JSON.stringify(path)} + '"]').click()`)
   const add = async query => {
     await planning.fill('Search exercise', query)
@@ -691,22 +687,18 @@ try {
   await visual.route('/plans', 'Upper Body A')
   for (const [width, height] of sizes) {
     console.log('PLANS OVERVIEW', width, height, JSON.stringify(await resize(visual, width, height)))
-    if (width === 1440 || width === 390) await visual.shot(`plans-${width === 1440 ? 'desktop' : 'mobile'}.png`)
   }
   await resize(visual, 1440, 900)
   await visual.click('Delete Upper Body A')
   await visual.until(includes('Delete Upper Body A?'))
-  await visual.shot('routine-delete-confirmation.png')
   await press(visual, 'Escape', 27)
   await visual.until('!document.querySelector("dialog[open]")')
   assert.equal(await visual.js('document.activeElement.getAttribute("aria-label")'), 'Delete Upper Body A')
   const visualUpper = visualFixture.routines.at(-1)
   await mainLink(visual, '/plans/' + encodeURIComponent(visualUpper.id) + '/edit')
   await visual.until(includes('Edit routine'))
-  const captures = { 1440: 'desktop', 390: 'mobile', 320: 'small-mobile' }
   for (const [width, height] of sizes) {
     console.log('ROUTINE EDITOR', width, height, JSON.stringify(await resize(visual, width, height)))
-    if (captures[width]) await visual.shot(`routine-editor-${captures[width]}.png`)
   }
   assert.ok(await visual.js('document.querySelector(".plan-entry-heading button").getBoundingClientRect().height >= 44'))
   await visual.js('window.scrollTo(0, document.body.scrollHeight)')
@@ -717,7 +709,6 @@ try {
   await visual.click('Search')
   await visual.until(includes('Leg press'))
   await visual.js('document.querySelector(".plan-picker").scrollIntoView({ block: "center" })')
-  await visual.shot('exercise-picker-mobile.png')
   await visual.js(`(() => {
     const state = JSON.parse(localStorage.getItem('${stateKey}'))
     state.routines.at(-1).name = 'SyntheticRoutine'.repeat(15)
@@ -729,6 +720,123 @@ try {
   await visual.route('/plans', 'SyntheticExercise')
   console.log('PLANS LONG LABELS', JSON.stringify(await resize(visual, 320, 568)))
   console.log('PASS Plans and editor: seven viewports, accessible confirmation focus and mobile action clearance')
+
+  const library = await tab(await newContext())
+  await library.command('Emulation.setEmulatedMedia', reduce)
+  await library.route('/plans', 'No routines yet')
+  await mainLink(library, '/exercises')
+  await library.until(includes('Exercise Library'))
+  assert.equal(await library.js(`document.querySelectorAll('nav[aria-label="Main navigation"] a').length`), 5)
+  await library.js('history.back()')
+  await library.until('location.pathname === "/plans"')
+  await library.js('history.forward()')
+  await library.until('location.pathname === "/exercises"')
+  await library.route('/exercises', 'Exercise Library')
+  const search = async (page, terms) => {
+    await page.fill('Search exercise', terms)
+    await page.click('Search')
+  }
+  const filter = (page, label, value) => page.js(`(() => {
+    const select = [...document.querySelectorAll('select')].find(node => node.labels[0].textContent === ${JSON.stringify(label)})
+    select.value = ${JSON.stringify(value)}
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  })()`)
+  const libraryCaptures = { 1440: 'desktop', 390: 'mobile', 320: 'small-mobile' }
+  const visibleResults = page => page.js('document.querySelectorAll(".exercise-result").length')
+  assert.equal(await visibleResults(library), 18)
+  await library.click('Show more exercises')
+  assert.equal(await visibleResults(library), 36)
+  await library.reload('Exercise Library')
+  for (const [width, height] of sizes) {
+    console.log('EXERCISE LIBRARY', width, height, JSON.stringify(await resize(library, width, height)))
+    if (libraryCaptures[width]) await library.shot(`exercise-library-${libraryCaptures[width]}.png`)
+  }
+  assert.ok(await library.js('document.querySelector("select").getBoundingClientRect().height >= 44'))
+  await library.js('window.scrollTo(0, document.body.scrollHeight)')
+  await library.until(`[...document.querySelectorAll('main button')].at(-1).getBoundingClientRect().bottom <
+    document.querySelector('nav[aria-label="Main navigation"]').getBoundingClientRect().top`)
+  await search(library, 'RDL')
+  assert.equal(await library.js('document.querySelector(".exercise-result h3").textContent'), 'Romanian deadlift')
+  await search(library, 'bench press')
+  assert.equal(await library.js('document.querySelector(".exercise-result h3").textContent'), 'Barbell bench press')
+  await library.click('Clear filters')
+  await filter(library, 'Muscle group', 'hamstrings')
+  await filter(library, 'Equipment', 'dumbbells')
+  assert.equal(await visibleResults(library), 2)
+  await library.until(includes('2 exercises'))
+  await search(library, 'goblet squat')
+  await library.until(includes('No exercises match'))
+  await library.js('window.scrollTo(0, 0)')
+  await library.shot('exercise-library-empty-results.png')
+  await library.click('Clear filters')
+  assert.deepEqual(await library.js('[...document.querySelectorAll("select")].map(node => node.value)'), ['', ''])
+  assert.equal(await visibleResults(library), 18)
+  await filter(library, 'Muscle group', 'hamstrings')
+  await filter(library, 'Equipment', 'dumbbells')
+  for (const [width, height, name] of [[1440, 900, 'desktop'], [390, 844, 'mobile']]) {
+    await resize(library, width, height)
+    await library.shot(`exercise-library-filtered-${name}.png`)
+    await library.js('document.querySelector(".exercise-result button").focus()')
+    await press(library, 'Enter', 13)
+    await library.until('Boolean(document.querySelector("dialog[open]"))')
+    await library.until(includes('Secondary muscles'))
+    assert.equal(await library.js('document.activeElement.getAttribute("aria-label")'), 'Close')
+    await library.shot(`exercise-detail-${name}.png`)
+    await press(library, 'Escape', 27)
+    await library.until('!document.querySelector("dialog[open]")')
+    assert.equal(await library.js('document.activeElement.textContent'), 'More Info')
+  }
+
+  const discoveryPlan = await tab(await newContext())
+  await discoveryPlan.command('Emulation.setEmulatedMedia', reduce)
+  await discoveryPlan.route('/create-workout', 'New routine')
+  await discoveryPlan.fill('Workout name', 'Synthetic discovery plan')
+  await filter(discoveryPlan, 'Muscle group', 'hamstrings')
+  await filter(discoveryPlan, 'Equipment', 'dumbbells')
+  await discoveryPlan.click('More Info: Dumbbell Romanian deadlift')
+  await discoveryPlan.until(includes('Send your hips back'))
+  await discoveryPlan.click('Close')
+  assert.equal(await discoveryPlan.js('document.querySelector("input[placeholder^=Workout]").value'), 'Synthetic discovery plan')
+  await discoveryPlan.click('Add Dumbbell Romanian deadlift')
+  await discoveryPlan.click('Add Dumbbell Romanian deadlift')
+  await discoveryPlan.fill('Sets', '3')
+  await discoveryPlan.fill('Reps', '8')
+  await discoveryPlan.fill('Load', '32.5')
+  await discoveryPlan.click('Clear filters')
+  await filter(discoveryPlan, 'Muscle group', 'full body')
+  await filter(discoveryPlan, 'Equipment', 'kettlebell')
+  await search(discoveryPlan, 'kb swing')
+  await discoveryPlan.click('Add Kettlebell swing')
+  for (const [width, height, name] of [[1440, 900, 'desktop'], [390, 844, 'mobile']]) {
+    await resize(discoveryPlan, width, height)
+    if (width < 768) await discoveryPlan.js('document.querySelector(".plan-picker").scrollIntoView({ block: "start" })')
+    await discoveryPlan.shot(`routine-exercise-picker-${name}.png`)
+  }
+  await discoveryPlan.click('Save routine')
+  await discoveryPlan.until('location.pathname === "/plans"')
+  await discoveryPlan.reload('Synthetic discovery plan')
+  const [discovered] = (await discoveryPlan.state()).routines
+  const entries = discovered.entries
+  assert.deepEqual(entries.map(entry => entry.exercise.exerciseId), [
+    'local:dumbbell-romanian-deadlift', 'local:dumbbell-romanian-deadlift', 'local:kettlebell-swing',
+  ])
+  assert.notEqual(entries[0].id, entries[1].id)
+  assert.deepEqual(entries[0].prescription, { setCount: 3, reps: 8, weightKg: 32.5 })
+  assert.equal(entries[1].prescription, undefined)
+  await discoveryPlan.until(`Boolean(document.querySelector('main a[aria-label="Edit Synthetic discovery plan"]'))`)
+  await discoveryPlan.js(`document.querySelector('main a[aria-label="Edit Synthetic discovery plan"]').click()`)
+  await discoveryPlan.until(includes('Edit routine'))
+  assert.equal(await discoveryPlan.js('document.querySelector("input[placeholder=Sets]").value'), '3')
+  assert.deepEqual((await discoveryPlan.state()).routines[0].entries, entries)
+  await discoveryPlan.fill('Reps', '10', 1)
+  await discoveryPlan.click('Save routine')
+  await discoveryPlan.until('location.pathname === "/plans"')
+  const updated = (await discoveryPlan.state()).routines[0]
+  assert.equal(updated.id, discovered.id)
+  assert.deepEqual(updated.entries.map(entry => entry.id), entries.map(entry => entry.id))
+  assert.deepEqual(updated.entries[0].prescription, entries[0].prescription)
+  assert.deepEqual(updated.entries[1].prescription, { reps: 10 })
+  console.log('PASS Exercise Library: browsing, aliases, joined filters, reset, empty results, keyboard details, picker and persisted instance identities')
 
   const showcase = await tab(await newContext(), dev)
   await showcase.route('/tests/fixtures/design/', 'Design system')

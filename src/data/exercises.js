@@ -1,3 +1,5 @@
+import { additionalEntries } from './exerciseExpansion.js'
+
 // Slugs are persisted identities. Keep existing slugs when editing names or instructions.
 const entries = [
   ['barbell-bench-press', 'Barbell bench press', 'chest', 'barbell', 'horizontal push', 'Place your feet on the floor and grip the bar slightly wider than your shoulders.|Lower the bar toward your chest with control, then press it back up.', ['flat bench', 'bench press']],
@@ -37,24 +39,62 @@ const entries = [
   ['hip-thrust', 'Hip thrust', 'legs', 'barbell and bench', 'hip extension', 'Rest your upper back on a stable bench and place a padded bar across your hips.|Drive through your feet to lift your hips, then lower under control.', ['barbell hip thrust']],
 ]
 
-export const exercises = entries.map(([slug, name, target, equipment, movement, cues, aliases]) => ({
-  id: `local:${slug}`, name, target, equipment, movement, instructions: cues.split('|'), aliases,
+// Classifications describe the catalog grouping. Previously saved metadata is left as stored.
+const starterGroups = {
+  'barbell-squat': 'quadriceps', 'leg-press': 'quadriceps', 'leg-extension': 'quadriceps',
+  'bulgarian-split-squat': 'quadriceps', 'reverse-lunge': 'quadriceps', 'romanian-deadlift': 'hamstrings',
+  'leg-curl': 'hamstrings', 'standing-calf-raise': 'calves', 'hip-thrust': 'glutes',
+  'dumbbell-biceps-curl': 'biceps', 'hammer-curl': 'biceps', 'barbell-curl': 'biceps',
+  'triceps-pushdown': 'triceps', 'overhead-triceps-extension': 'triceps',
+  'conventional-deadlift': 'full body',
+}
+const equipmentGroups = {
+  dumbbell: 'dumbbells', 'barbell and bench': 'barbell',
+  'leg press machine': 'machine', 'leg extension machine': 'machine', 'leg curl machine': 'machine',
+}
+const secondaryGroups = {
+  'barbell-bench-press': ['shoulders', 'triceps'], 'incline-dumbbell-press': ['shoulders', 'triceps'],
+  'dumbbell-bench-press': ['shoulders', 'triceps'], 'push-up': ['triceps', 'core'],
+  'lat-pulldown': ['biceps'], 'seated-cable-row': ['biceps'], 'barbell-row': ['biceps', 'core'],
+  'dumbbell-row': ['biceps'], 'pull-up': ['biceps', 'forearms'], 'chin-up': ['biceps', 'forearms'],
+  'dumbbell-shoulder-press': ['triceps'], 'barbell-overhead-press': ['triceps', 'core'],
+  'face-pull': ['back'], 'barbell-squat': ['glutes', 'core'], 'leg-press': ['glutes'],
+  'romanian-deadlift': ['glutes', 'back'], 'bulgarian-split-squat': ['glutes'],
+  'reverse-lunge': ['glutes'], 'dumbbell-biceps-curl': ['forearms'], 'hammer-curl': ['forearms'],
+  'barbell-curl': ['forearms'], 'hanging-knee-raise': ['forearms'],
+  'conventional-deadlift': ['back', 'glutes', 'hamstrings'], 'hip-thrust': ['hamstrings'],
+}
+
+export const exercises = [...entries, ...additionalEntries].map(([slug, name, target, equipment, movement, cues, aliases, secondary]) => ({
+  id: `local:${slug}`, name, target: starterGroups[slug] ?? target, equipment: equipmentGroups[equipment] ?? equipment,
+  movement, instructions: cues.split('|'), aliases, secondaryMuscles: secondary ?? secondaryGroups[slug] ?? [],
 }))
 
+export const muscleGroups = [...new Set(exercises.map(exercise => exercise.target))].sort()
+export const equipmentTypes = [...new Set(exercises.map(exercise => exercise.equipment))].sort()
+
 const normalise = text => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+const indexed = exercises.map(exercise => ({
+  exercise, name: normalise(exercise.name), aliases: exercise.aliases.map(normalise),
+})).sort((a, b) => a.name.localeCompare(b.name, 'en') || a.exercise.id.localeCompare(b.exercise.id, 'en'))
+
+export function discoverExercises({ query = '', muscle = '', equipment = '' } = {}) {
+  const term = normalise(query)
+  const words = term.split(' ')
+  const buckets = Array.from({ length: 7 }, () => [])
+  for (const { exercise, name, aliases } of indexed) {
+    if ((muscle && exercise.target !== muscle) || (equipment && exercise.equipment !== equipment)) continue
+    if (!term || name === term) buckets[0].push(exercise)
+    else if (aliases.includes(term)) buckets[1].push(exercise)
+    else if (name.startsWith(term)) buckets[2].push(exercise)
+    else if (name.includes(term)) buckets[3].push(exercise)
+    else if (words.every(word => name.includes(word))) buckets[4].push(exercise)
+    else if (aliases.some(alias => alias.includes(term))) buckets[5].push(exercise)
+    else if (aliases.some(alias => words.every(word => alias.includes(word)))) buckets[6].push(exercise)
+  }
+  return buckets.flat()
+}
 
 export function searchExercises(query) {
-  const term = normalise(query)
-  if (!term) return []
-  return exercises.flatMap(exercise => {
-    const name = normalise(exercise.name)
-    const aliases = exercise.aliases.map(normalise)
-    if (name === term) return [{ exercise, rank: 0 }]
-    if (aliases.includes(term)) return [{ exercise, rank: 1 }]
-    if (name.includes(term)) return [{ exercise, rank: 2 }]
-    if (aliases.some(alias => alias.includes(term))) return [{ exercise, rank: 3 }]
-    if (term.split(' ').every(word => name.includes(word))) return [{ exercise, rank: 4 }]
-    return []
-  }).sort((a, b) => a.rank - b.rank || a.exercise.name.localeCompare(b.exercise.name))
-    .map(result => result.exercise)
+  return normalise(query) ? discoverExercises({ query }) : []
 }

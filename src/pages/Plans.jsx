@@ -46,9 +46,12 @@ export default function Plans() {
       <header className="plan-header">
         <div><h1 ref={heading} tabIndex={-1} className="gq-title">Plans</h1>
           <p className="gq-secondary">Build routines for the way you train.</p></div>
-        {view.state.routines.length > 0 && <Link className="gq-button" data-variant="primary" to="/create-workout">
+        <div className="plan-actions">
+          <Link to="/exercises" className="gq-button" data-variant="secondary">Exercise Library</Link>
+          {view.state.routines.length > 0 && <Link className="gq-button" data-variant="primary" to="/create-workout">
           <Icon as={Plus} /> New routine
-        </Link>}
+          </Link>}
+        </div>
       </header>
       {feedback && <Feedback tone={feedback.ok ? 'success' : 'error'}>{feedback.text}</Feedback>}
       {view.state.routines.length ? (

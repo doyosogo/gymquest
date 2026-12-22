@@ -1,11 +1,11 @@
 import { useCallback, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Plus, Search } from 'lucide-react'
+import { ArrowDown, ArrowUp, Plus } from 'lucide-react'
 import { Link, useBeforeUnload, useBlocker, useNavigate, useParams } from 'react-router-dom'
 import Button from '../components/ui/Button.jsx'
 import Dialog from '../components/ui/Dialog.jsx'
 import Field from '../components/ui/Field.jsx'
 import Feedback from '../components/ui/Feedback.jsx'
-import { searchExercises } from '../data/exercises.js'
+import ExerciseDiscovery from '../components/ExerciseDiscovery.jsx'
 import { usePersistence, persistenceMessage } from '../persistence/appContext.js'
 import { moveRoutineEntry, routineEntry, sameRoutine } from '../persistence/appOperations.js'
 import { prescriptionIsValid } from '../persistence/model.js'
@@ -30,43 +30,6 @@ function plannedEntry({ prescription: draft, ...entry }) {
     return value === '' ? [] : [[key, Number(value)]]
   }))
   return Object.keys(prescription).length ? { ...entry, prescription } : entry
-}
-
-function ExercisePicker({ onAdd, entries, saving, onDetails }) {
-  const [query, setQuery] = useState('')
-  const [submitted, setSubmitted] = useState(null)
-  const results = submitted === null ? [] : searchExercises(submitted)
-  return (
-    <section className="plan-card plan-picker" aria-labelledby="exercise-search-title">
-      <h2 id="exercise-search-title" className="gq-heading">Add exercises</h2>
-      <form className="plan-search" onSubmit={event => { event.preventDefault(); setSubmitted(query) }}>
-        <Field id="routine-exercise-search" label="Search exercises" type="search" placeholder="Search exercise (e.g. bench press)"
-          value={query} onChange={event => setQuery(event.target.value)} />
-        <Button type="submit" variant="secondary" icon={Search}>Search</Button>
-      </form>
-      {submitted !== null && !results.length && <Feedback tone="empty">
-        {submitted.trim() ? 'No exercises found. Try another name.' : 'Enter an exercise name to search the catalog.'}
-      </Feedback>}
-      <ul className="plan-results">
-        {results.map(exercise => {
-          const selected = entries.filter(entry => entry.exercise.exerciseId === exercise.id).length
-          return <li key={exercise.id}>
-            <h3 className="gq-card-title">{exercise.name}</h3>
-            <p className="gq-meta capitalize">{exercise.target} · {exercise.equipment}{selected > 0 && ` · Added ${selected}`}</p>
-            <div className="plan-actions">
-              <Button variant="ghost" onClick={() => onDetails(exercise)}>More Info</Button>
-              <Button variant="secondary" icon={Plus} disabled={saving} onClick={() => {
-                onAdd(exercise)
-                setQuery('')
-                setSubmitted(null)
-                document.getElementById('routine-exercise-search')?.focus()
-              }}>Add</Button>
-            </div>
-          </li>
-        })}
-      </ul>
-    </section>
-  )
 }
 
 export default function CreateWorkout() {
@@ -184,8 +147,12 @@ export default function CreateWorkout() {
             </ol>
           </section>
         </div>
-        <ExercisePicker entries={entries} saving={saving} onDetails={setSelected}
-          onAdd={exercise => setEntries(items => [...items, ...draftEntries({ entries: [routineEntry(exercise, createEntityId())] })])} />
+        <section className="plan-card plan-picker" aria-labelledby="exercise-search-title">
+          <h2 id="exercise-search-title" className="gq-heading">Add exercises</h2>
+          <ExerciseDiscovery inputId="routine-exercise-search" added={entries.map(entry => entry.exercise.exerciseId)}
+            disabled={saving} onDetails={setSelected}
+            onAdd={exercise => setEntries(items => [...items, ...draftEntries({ entries: [routineEntry(exercise, createEntityId())] })])} />
+        </section>
       </div>
       {error && <Feedback tone="error">{error}</Feedback>}
       <footer className="plan-actions plan-editor-footer">
