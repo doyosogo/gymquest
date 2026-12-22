@@ -8,10 +8,10 @@ const stateKey = 'gymquest:state:v1'
 const backupKey = 'gymquest:legacy-backup:v1'
 const preview = 'http://127.0.0.1:4177'
 const dev = 'http://127.0.0.1:4178'
-const output = resolve('docs/screenshots/milestone-09')
+const output = resolve('docs/screenshots/milestone-10')
 await mkdir(output, { recursive: true })
-await mkdir(resolve('node_modules/.cache/gymquest-m09'), { recursive: true })
-const downloads = await mkdtemp(resolve('node_modules/.cache/gymquest-m09/downloads-'))
+await mkdir(resolve('node_modules/.cache/gymquest-m10'), { recursive: true })
+const downloads = await mkdtemp(resolve('node_modules/.cache/gymquest-m10/downloads-'))
 
 const { webSocketDebuggerUrl } = await fetch('http://127.0.0.1:9227/json/version').then(result => result.json())
 const socket = new WebSocket(webSocketDebuggerUrl)
@@ -111,6 +111,7 @@ async function tab(context, origin = preview, seed = {}, options = {}) {
 
   return {
     js: evaluate, until, command,
+    close: () => send('Target.closeTarget', { targetId }),
     async route(path, text) {
       await command('Page.navigate', { url: origin + path })
       await until(includes(text))
@@ -189,10 +190,29 @@ async function checkContrast(page) {
   }
 }
 
-async function log(page, weight) {
-  await page.fill('Sets', '3')
-  await page.fill('Reps', '8')
+async function logSet(page, reps, weight, button = 'Log set') {
+  await page.fill('Reps', reps)
   await page.fill('Weight', weight)
+  await page.click(button)
+}
+
+async function startWorkout(page) {
+  await page.click('Start workout')
+  await page.until(includes('Active workout'))
+}
+
+async function log(page, weight, start = true) {
+  if (start) await startWorkout(page)
+  for (let index = 0; index < 3; index++) {
+    await logSet(page, '8', weight, index ? 'Log another set' : 'Log set')
+    await page.until(includes(`Set ${index + 1} logged`))
+  }
+}
+
+async function finish(page, twice = false) {
+  await page.click('Finish workout')
+  await page.until(includes('Only logged sets count'))
+  await page.click('Save workout', twice)
 }
 
 try {
@@ -243,8 +263,8 @@ try {
   await fresh.until(includes('Workout Log'))
   assert.equal(await fresh.js('new URLSearchParams(location.search).get("routine")'), firstRoutine)
   await log(fresh, '25.5')
-  await fresh.click('Complete Quest', true)
-  await fresh.until(includes('Quest completed! +60 XP'))
+  await finish(fresh, true)
+  await fresh.until(includes('Workout saved'))
   assert.equal((await fresh.state()).completedSessions.length, 1)
   await fresh.link('History', 'Workout History')
   await fresh.until(includes('612 kg'))
@@ -309,7 +329,7 @@ try {
   await resize(fresh, 320, 568)
   const clearance = await fresh.js(`(() => {
     window.scrollTo(0, document.documentElement.scrollHeight)
-    const action = [...document.querySelectorAll('button')].find(button => button.textContent.includes('Complete Quest'))
+    const action = [...document.querySelectorAll('button')].find(button => button.textContent.includes('Start workout'))
     return document.querySelector('nav[aria-label="Main navigation"]').getBoundingClientRect().top - action.getBoundingClientRect().bottom
   })()`)
   assert.ok(clearance >= 16, `Final action overlaps bottom navigation: ${clearance}`)
@@ -350,7 +370,7 @@ try {
   await resize(fresh, 1440, 900)
   console.log('PASS shell: navigation, bookmarks, history, scroll restoration, skip link, mobile clearance and normal backup')
   assert.deepEqual(await fresh.js('Object.keys(localStorage)'), [stateKey])
-  console.log('PASS new user: routine, aggregate completion, double submission, history, records, dashboard, refresh')
+  console.log('PASS new user: routine, individual-set completion, double submission, history, records, dashboard, refresh')
 
   const oldContext = await newContext()
   const legacy = legacyValues()
@@ -390,13 +410,14 @@ try {
   await old.reload('SyntheticRoutine')
   console.log('LONG LABELS', JSON.stringify(await resize(old, 320, 568)))
   await resize(old, 1440, 900)
+  await startWorkout(old)
   await old.click('More Info')
   await old.until(includes('Pause briefly.'))
   assert.equal(await old.js('document.querySelector("dialog img, dialog video, dialog iframe")'), null)
   await old.click('Close')
-  await log(old, '10')
-  await old.click('Complete Quest')
-  await old.until(includes('Quest completed! +10 XP'))
+  await log(old, '10', false)
+  await finish(old)
+  await old.until(includes('Workout saved'))
   await old.route('/create-workout', 'New routine')
   await old.fill('Workout name', 'New local plan')
   await old.fill('Search exercise', 'rdl')
@@ -440,26 +461,23 @@ try {
   await fresh.link('Workouts', 'Workout Log')
   await log(fresh, '0')
   await fresh.js(`window.testFailKey = '${stateKey}'`)
-  await fresh.click('Complete Quest')
+  await finish(fresh)
   await fresh.until(includes('GymQuest could not save the change'))
-  assert.equal(await fresh.js('document.querySelector("input[placeholder^=Weight]").value'), '0')
+  assert.equal((await fresh.state()).activeSession.entries[0].observation.sets[0].load.kg, 0)
   assert.equal((await fresh.state()).completedSessions.length, 1)
   await fresh.js(`window.testFailKey = null; window.testUnverifyKey = '${stateKey}'`)
-  await fresh.click('Complete Quest')
-  await fresh.until(includes('GymQuest could not confirm the save'))
-  await fresh.click('Complete Quest')
-  await fresh.until(includes('Saved data changed'))
-  await fresh.click('Complete Quest')
-  await fresh.until(includes('This workout was already saved'))
+  await fresh.click('Save workout', true)
+  await fresh.until(includes('Workout saved'))
   assert.equal((await fresh.state()).completedSessions.length, 2)
+  assert.equal((await fresh.state()).activeSession, null)
   assert.equal((await fresh.state()).progression.xp, 120)
-  console.log('PASS recovery: corrupt, unsupported, unavailable, malformed preview, backup failure and failed/unverified workout writes')
+  console.log('PASS recovery: corrupt, unsupported, unavailable, malformed preview, backup failure and failed/uncertain workout writes')
 
   const second = await tab(freshContext)
   await second.route('/dashboard', '20 / 100 XP')
   assert.equal(await second.js('Boolean(navigator.locks)'), true)
   await log(fresh, '15')
-  await fresh.click('Complete Quest')
+  await finish(fresh)
   await second.until(includes('Saved data was refreshed from another tab.'))
   await second.until(includes('80 / 100 XP'))
   await second.js(`window.testFailKey = '${stateKey}'`)
@@ -477,13 +495,13 @@ try {
   await fresh.until(`document.querySelector('.gq-sidebar-progress').textContent.includes('80 / 100 XP')`)
   await second.reload('Reward claimed')
   assert.equal((await second.state()).progression.rewardClaims.length, 1)
+  await log(fresh, '16')
   await second.js(`void navigator.locks.request('gymquest:persistence', () => new Promise(resolve => {
     window.releaseTestLock = resolve
   }))`)
   await second.until('typeof window.releaseTestLock === "function"')
-  await log(fresh, '16')
-  await fresh.click('Complete Quest')
-  await fresh.until('document.querySelector("input[placeholder^=Weight]").disabled')
+  await finish(fresh)
+  await fresh.until('document.querySelector("dialog button[aria-busy=true]") !== null')
   await second.js(`(() => {
     const state = JSON.parse(localStorage.getItem('${stateKey}'))
     state.progression.xp += 1
@@ -491,11 +509,11 @@ try {
     window.releaseTestLock()
   })()`)
   await fresh.until(includes('Saved data changed'))
-  assert.equal(await fresh.js('document.querySelector("input[placeholder^=Weight]").value'), '16')
+  assert.equal((await fresh.state()).activeSession.entries[0].observation.sets[0].load.kg, 16)
   assert.equal((await fresh.state()).completedSessions.length, 3)
   assert.equal((await fresh.state()).progression.xp, 281)
-  await fresh.click('Complete Quest')
-  await fresh.until(includes('Quest completed! +60 XP'))
+  await finish(fresh)
+  await fresh.until(includes('Workout saved'))
   assert.equal((await fresh.state()).completedSessions.length, 4)
   console.log('PASS two tabs: real Web Locks, storage event refresh, one weekly award, rejected stale queued write and successful retry')
 
@@ -626,8 +644,8 @@ try {
   await mainLink(planning, '/workout-log?routine=' + encodeURIComponent(upper.id))
   await planning.until(includes('Workout Log'))
   await log(planning, '20')
-  await planning.click('Complete Quest')
-  await planning.until(includes('Quest completed!'))
+  await finish(planning)
+  await planning.until(includes('Workout saved'))
   const trained = await planning.state()
   await planning.link('Plans', 'Plans')
   await planning.click('Delete Upper Body B')
@@ -741,7 +759,6 @@ try {
     select.value = ${JSON.stringify(value)}
     select.dispatchEvent(new Event('change', { bubbles: true }))
   })()`)
-  const libraryCaptures = { 1440: 'desktop', 390: 'mobile', 320: 'small-mobile' }
   const visibleResults = page => page.js('document.querySelectorAll(".exercise-result").length')
   assert.equal(await visibleResults(library), 18)
   await library.click('Show more exercises')
@@ -749,7 +766,6 @@ try {
   await library.reload('Exercise Library')
   for (const [width, height] of sizes) {
     console.log('EXERCISE LIBRARY', width, height, JSON.stringify(await resize(library, width, height)))
-    if (libraryCaptures[width]) await library.shot(`exercise-library-${libraryCaptures[width]}.png`)
   }
   assert.ok(await library.js('document.querySelector("select").getBoundingClientRect().height >= 44'))
   await library.js('window.scrollTo(0, document.body.scrollHeight)')
@@ -767,21 +783,18 @@ try {
   await search(library, 'goblet squat')
   await library.until(includes('No exercises match'))
   await library.js('window.scrollTo(0, 0)')
-  await library.shot('exercise-library-empty-results.png')
   await library.click('Clear filters')
   assert.deepEqual(await library.js('[...document.querySelectorAll("select")].map(node => node.value)'), ['', ''])
   assert.equal(await visibleResults(library), 18)
   await filter(library, 'Muscle group', 'hamstrings')
   await filter(library, 'Equipment', 'dumbbells')
-  for (const [width, height, name] of [[1440, 900, 'desktop'], [390, 844, 'mobile']]) {
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
     await resize(library, width, height)
-    await library.shot(`exercise-library-filtered-${name}.png`)
     await library.js('document.querySelector(".exercise-result button").focus()')
     await press(library, 'Enter', 13)
     await library.until('Boolean(document.querySelector("dialog[open]"))')
     await library.until(includes('Secondary muscles'))
     assert.equal(await library.js('document.activeElement.getAttribute("aria-label")'), 'Close')
-    await library.shot(`exercise-detail-${name}.png`)
     await press(library, 'Escape', 27)
     await library.until('!document.querySelector("dialog[open]")')
     assert.equal(await library.js('document.activeElement.textContent'), 'More Info')
@@ -807,10 +820,9 @@ try {
   await filter(discoveryPlan, 'Equipment', 'kettlebell')
   await search(discoveryPlan, 'kb swing')
   await discoveryPlan.click('Add Kettlebell swing')
-  for (const [width, height, name] of [[1440, 900, 'desktop'], [390, 844, 'mobile']]) {
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
     await resize(discoveryPlan, width, height)
     if (width < 768) await discoveryPlan.js('document.querySelector(".plan-picker").scrollIntoView({ block: "start" })')
-    await discoveryPlan.shot(`routine-exercise-picker-${name}.png`)
   }
   await discoveryPlan.click('Save routine')
   await discoveryPlan.until('location.pathname === "/plans"')
@@ -837,6 +849,135 @@ try {
   assert.deepEqual(updated.entries[0].prescription, entries[0].prescription)
   assert.deepEqual(updated.entries[1].prescription, { reps: 10 })
   console.log('PASS Exercise Library: browsing, aliases, joined filters, reset, empty results, keyboard details, picker and persisted instance identities')
+
+  const workoutFixture = dashboardFixture()
+  const upperPlan = workoutFixture.routines.find(routine => routine.id === 'upper')
+  upperPlan.entries.forEach((entry, index) => {
+    entry.prescription = { setCount: 3, reps: index === 0 ? 8 : 10, weightKg: [60, 45, 20][index] }
+  })
+  const workoutContext = await newContext()
+  let workout = await tab(workoutContext, preview, { [stateKey]: JSON.stringify(workoutFixture) })
+  await workout.command('Emulation.setEmulatedMedia', reduce)
+  await workout.route('/workout-log?routine=upper', 'Choose a routine')
+  assert.equal((await workout.state()).activeSession, null)
+  await startWorkout(workout)
+  assert.equal(await workout.js('document.querySelector("input[placeholder=Reps]").value'), '8')
+  assert.equal(await workout.js('document.querySelector("input[placeholder^=Weight]").value'), '60')
+  assert.deepEqual((await workout.state()).activeSession.entries[0].observation.sets, [])
+  const attempt = (await workout.state()).activeSession.id
+  const shots = { 1440: 'desktop', 768: 'tablet', 390: 'mobile', 320: 'small-mobile' }
+  for (const [width, height] of sizes) {
+    console.log('ACTIVE WORKOUT', width, height, JSON.stringify(await resize(workout, width, height)))
+    if (shots[width]) await workout.shot(`active-workout-${shots[width]}.png`)
+  }
+  assert.ok(await workout.js('document.querySelector("input[placeholder=Reps]").getBoundingClientRect().height >= 44'))
+  await workout.js('window.scrollTo(0, document.body.scrollHeight)')
+  await workout.until(`document.querySelector('footer button').getBoundingClientRect().bottom <
+    document.querySelector('nav[aria-label="Main navigation"]').getBoundingClientRect().top`)
+  await workout.click('Edit targets')
+  await workout.fill('Reps', '9', 1)
+  await workout.click('Save targets')
+  await workout.until(includes('9 target reps'))
+  assert.equal((await workout.state()).activeSession.entries[0].prescription.reps, 8)
+  await workout.js(`window.testFailKey = '${stateKey}'`)
+  await logSet(workout, '9', '62.5')
+  await workout.until(includes('GymQuest could not save the change'))
+  assert.equal(await workout.js('document.querySelector("input[placeholder^=Weight]").value'), '62.5')
+  assert.equal((await workout.state()).activeSession.entries[0].observation.sets.length, 0)
+  await workout.js('window.testFailKey = null')
+  await workout.click('Log set')
+  await workout.until(includes('Set 1 logged'))
+  await logSet(workout, '7', '60', 'Log another set')
+  await workout.until(includes('Set 2 logged'))
+  await workout.click('Edit set 1')
+  await workout.fill('Reps', '8')
+  await workout.click('Save set')
+  await workout.until(includes('8 reps · 62.5 kg'))
+  await logSet(workout, '6', '0', 'Log another set')
+  await workout.until(includes('Set 3 logged'))
+  await workout.click('Remove set 3')
+  await workout.until(includes('Remove set 3?'))
+  await workout.click('Remove logged set')
+  await workout.until('!document.querySelector("dialog[open]")')
+  assert.equal((await workout.state()).activeSession.entries[0].observation.sets.length, 2)
+  await resize(workout, 1440, 900)
+  await workout.js('window.scrollTo(0, 0)')
+  await workout.shot('workout-set-logged.png')
+  await workout.js(`[...document.querySelectorAll('button')].find(node => node.textContent === 'Next exercise').focus()`)
+  await press(workout, 'Enter', 13)
+  await workout.until(includes('Exercise 2 of 3'))
+  await logSet(workout, '10', '45')
+  await workout.until(includes('Set 1 logged'))
+  const logged = (await workout.state()).activeSession
+  await workout.reload('Exercise 2 of 3')
+  assert.deepEqual((await workout.state()).activeSession, logged)
+  await workout.link('Dashboard', 'Ready to train.')
+  await workout.until(includes('Resume workout'))
+  await workout.shot('dashboard-resume-workout.png')
+  await mainLink(workout, '/workout-log')
+  await workout.until(includes('Exercise 2 of 3'))
+  await workout.shot('workout-resumed.png')
+  await workout.close()
+  workout = await tab(workoutContext)
+  await workout.command('Emulation.setEmulatedMedia', reduce)
+  await workout.route('/workout-log', 'Exercise 2 of 3')
+  assert.deepEqual((await workout.state()).activeSession, logged)
+
+  const peer = await tab(workoutContext)
+  await peer.route('/workout-log?routine=lower', 'Active workout')
+  await peer.until(includes('Finish or discard it before starting another'))
+  assert.equal((await peer.state()).activeSession.id, attempt)
+  await workout.click('Edit set 1')
+  await workout.fill('Reps', '11')
+  await peer.click('Edit set 1')
+  await peer.fill('Reps', '12')
+  await peer.click('Save set')
+  await peer.until(includes('12 reps · 45 kg'))
+  await workout.until(includes('12 reps · 45 kg'))
+  await workout.click('Save set')
+  await workout.until(includes('This set or target changed elsewhere'))
+  assert.equal(await workout.js('document.querySelector("input[placeholder=Reps]").value'), '11')
+  await workout.click('Cancel edit')
+  await workout.click('Finish workout')
+  await workout.until(includes('Finish partial workout?'))
+  await workout.shot('workout-partial-completion.png')
+  await workout.click('Save workout', true)
+  await workout.until(includes('Workout saved'))
+  await workout.shot('workout-completion-result.png')
+  const finished = await workout.state()
+  const session = finished.completedSessions.at(-1)
+  assert.equal(session.id, attempt)
+  assert.equal(session.volumeKg, 1460)
+  assert.equal(session.xpEarned, 20)
+  assert.equal(finished.activeSession, null)
+  assert.deepEqual(finished.completedSessions.slice(0, -1), workoutFixture.completedSessions)
+  assert.equal(finished.progression.xp, workoutFixture.progression.xp + 20)
+  await workout.reload('Choose a routine')
+  assert.equal((await workout.state()).completedSessions.filter(item => item.id === attempt).length, 1)
+
+  await workout.route('/workout-log?routine=upper', 'Choose a routine')
+  await startWorkout(workout)
+  await logSet(workout, '9007199254740991', '123456789012345.678')
+  await workout.until(includes('Set 1 logged'))
+  console.log('ACTIVE WORKOUT LARGE VALUE', JSON.stringify(await resize(workout, 320, 568)))
+  await resize(workout, 1440, 900)
+  await workout.click('Edit set 1')
+  await workout.fill('Reps', '8')
+  await workout.fill('Weight', '60')
+  await workout.click('Save set')
+  await workout.until(includes('8 reps · 60 kg'))
+  await workout.click('Discard workout')
+  await workout.until(includes('Discard this workout?'))
+  await workout.shot('workout-discard-confirmation.png')
+  await press(workout, 'Escape', 27)
+  await workout.until('!document.querySelector("dialog[open]")')
+  assert.equal(await workout.js('document.activeElement.textContent'), 'Discard workout')
+  assert.equal((await workout.state()).activeSession.entries[0].observation.sets.length, 1)
+  await workout.click('Discard workout')
+  await workout.click('Discard session')
+  await workout.until(includes('Workout discarded'))
+  assert.deepEqual(await workout.state(), finished)
+  console.log('PASS active workout: explicit start, targets, editable sets, navigation, resume, stale edits, partial save, history and discard')
 
   const showcase = await tab(await newContext(), dev)
   await showcase.route('/tests/fixtures/design/', 'Design system')

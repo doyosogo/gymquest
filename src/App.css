@@ -355,3 +355,26 @@
     .exercise-library .exercise-results { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 }
+
+@layer components {
+  .workout-page { overflow-wrap: anywhere; }
+  .workout-grid { display: grid; align-items: start; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); }
+  .workout-main { border-inline-start: 3px solid var(--accent); }
+  .workout-start, .workout-target, .workout-sets li, .workout-exercises li {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-2);
+  }
+  .workout-target { border-block: 1px solid var(--border); padding-block: var(--space-2); }
+  .workout-sets li { padding-block: var(--space-2); border-bottom: 1px solid var(--border); }
+  .workout-sets .gq-label, .workout-result h2 { display: flex; align-items: center; gap: var(--space-2); }
+  .workout-sets .gq-icon, .workout-result .gq-icon { color: var(--accent); }
+  .workout-form { display: grid; gap: var(--space-2); }
+  .workout-fields, .workout-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+  .workout-fields input, .workout-metrics dd { font-variant-numeric: tabular-nums; }
+  .workout-metrics dd { font-size: var(--type-section); font-weight: var(--weight-heading); }
+  .workout-exercises li { border-top: 1px solid var(--border); }
+  .workout-exercises button { text-align: start; white-space: normal; }
+  .workout-exercises button[aria-current="step"] { color: var(--accent); }
+  @variant tablet {
+    .workout-grid { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); }
+  }
+}

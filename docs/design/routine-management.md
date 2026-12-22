@@ -1,6 +1,6 @@
 # Routine management
 
-Plans shows saved routines in stored order. Cards list exercises and identify which entries have planned sets. The primary action opens the aggregate workout logger for that routine. The grid stacks at phone widths and uses two columns from the tablet breakpoint. The shared editor uses a search column beside the exercise list when there is room.
+Plans shows saved routines in stored order. Cards list exercises and identify which entries have planned sets. The primary action opens the workout start screen for that routine. The grid stacks at phone widths and uses two columns from the tablet breakpoint. The shared editor uses a search column beside the exercise list when there is room.
 
 | Action | Route |
 | --- | --- |
@@ -13,7 +13,7 @@ A new or edited routine needs a non-blank name and at least one exercise. Old em
 
 The editor shares name and alias search and combined muscle and equipment filters with the Exercise Library. Search results remain visible after an addition, with an added count for repeat selections. The standalone library is linked from Plans, so the editor can keep discovery in context. More Info opens local exercise instructions. Existing provider-origin exercises retain saved metadata. Each addition is an independent exercise instance, including repeat selections. Named move controls keep the entry and its targets together. The first and last items disable the unavailable directions. The exercise search action moves focus directly to the search field.
 
-Sets, reps and external load in kg are optional per entry. Sets and reps accept positive whole numbers. Load accepts zero and decimals. Blank targets remain unspecified. Target values remain separate from completed observations and the logger does not prefill them. Routine planning awards no XP or records. The [persistence contract](../architecture/persistence.md) explains storage compatibility.
+Sets, reps and external load in kg are optional per entry. Sets and reps accept positive whole numbers. Load accepts zero and decimals. Blank targets remain unspecified. Target values remain separate from completed observations and the session copies them as editable starting targets. Routine planning awards no XP or records. The [persistence contract](../architecture/persistence.md) explains storage compatibility.
 
 Dirty editors intercept in-app navigation and browser back or forward through a native confirmation dialog. Choosing Keep editing restores the editor. The browser can provide a standard warning on refresh or close after user interaction. Prompt availability depends on browser policy, and drafts are kept in memory. Save failures leave the draft in place. If another tab changes or deletes the edited routine, the original baseline prevents overwrite. The editor retains local values so the user can copy them before reopening the current routine.
 

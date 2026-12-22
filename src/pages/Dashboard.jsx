@@ -7,6 +7,7 @@ import Feedback from '../components/ui/Feedback.jsx'
 import Icon from '../components/ui/Icon.jsx'
 import Progress from '../components/ui/Progress.jsx'
 import { usePersistence, persistenceMessage } from '../persistence/appContext.js'
+import { workoutProgress } from '../persistence/activeWorkout.js'
 import { getDashboardData } from '../utils/insightUtils.js'
 import { getWeeklyQuestProgress } from '../utils/questUtils.js'
 import ridge from '../assets/dashboard-ridge.svg'
@@ -16,7 +17,18 @@ const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'num
 const kg = value => `${number.format(value)} kg`
 const plural = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`
 
-function TrainingAction({ routine }) {
+function TrainingAction({ routine, active }) {
+  if (active) {
+    const progress = workoutProgress(active)
+    return <section className="dash-panel dash-routine" aria-labelledby="routine-heading">
+      <p className="dash-eyebrow"><Icon as={Dumbbell} /> Workout in progress</p>
+      <h2 id="routine-heading">{active.routineName}</h2>
+      <p className="gq-secondary">{plural(progress.sets, 'logged set')} · {kg(progress.volumeKg)} recorded</p>
+      <div className="dash-actions"><Link to="/workout-log" className="gq-button" data-variant="primary">
+        <Icon as={Play} /> Resume workout
+      </Link></div>
+    </section>
+  }
   return (
     <section className="dash-panel dash-routine" aria-labelledby="routine-heading">
       <p className="dash-eyebrow"><Icon as={Dumbbell} />{routine ? 'Suggested routine' : 'Your first routine'}</p>
@@ -183,7 +195,7 @@ export default function Dashboard() {
       </header>
 
       <div className="dash-training">
-        <TrainingAction routine={data.routine} />
+        <TrainingAction routine={data.routine} active={view.state.activeSession} />
         <div className="dash-summary">
           <WeeklyGoal goal={goal} onClaim={claimReward} claiming={claiming} feedback={feedback} />
           <dl className="dash-metrics" aria-label="All-time training metrics">

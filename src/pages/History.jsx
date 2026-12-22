@@ -55,6 +55,11 @@ function History() {
                         : `${observation.setCount} sets × ${observation.reps} reps × ${observation.weightKg} kg`}
                     </p>
 
+                    {observation.kind === 'individual-sets' && <ol className="mt-1 text-sm gq-secondary">
+                      {observation.sets.map((set, index) => <li key={set.id}>
+                        Set {index + 1} · {set.reps} reps · {set.load.kind === 'external' ? `${set.load.kg} kg` : 'Load unavailable'}
+                      </li>)}
+                    </ol>}
                     <p className="text-sm text-yellow-400">
                       Volume: {observationMetrics(observation).volumeKg} kg
                     </p>

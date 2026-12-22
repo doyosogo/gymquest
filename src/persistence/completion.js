@@ -34,9 +34,11 @@ export function prepareCompletion(state, proposal) {
       !isInstant(proposal.completedAt)) return { ok: false, code: 'invalid-completion' }
   if (active && (proposal.completedAt < active.updatedAt ||
       proposal.totalExercises !== active.entries.length ||
+      proposal.entries.length !== active.entries.filter(entry => entry.observation.sets.length > 0).length ||
       proposal.entries.some(entry => !active.entries.some(draftEntry =>
-        draftEntry.id === entry.id && draftEntry.exercise.name === entry.exercise.name &&
-        draftEntry.exercise.exerciseId === entry.exercise.exerciseId)))) {
+        draftEntry.id === entry.id && JSON.stringify(draftEntry.exercise) === JSON.stringify(entry.exercise) &&
+        JSON.stringify(draftEntry.observation) === JSON.stringify(entry.observation) &&
+        JSON.stringify(draftEntry.catalog) === JSON.stringify(entry.catalog))))) {
     return { ok: false, code: 'active-session-mismatch' }
   }
 

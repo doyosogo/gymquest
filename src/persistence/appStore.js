@@ -3,6 +3,7 @@ import { BACKUP_KEY, emptyState } from './model.js'
 import { LEGACY_KEYS } from './migration.js'
 import { createPersistence } from './repository.js'
 import { prepareAggregateWorkout, prepareRoutine, prepareRoutineChange } from './appOperations.js'
+import { prepareActiveWorkout } from './activeWorkout.js'
 import { prepareWeeklyClaim } from '../utils/questUtils.js'
 
 const LOCK_NAME = 'gymquest:persistence'
@@ -80,7 +81,7 @@ export function createAppStore({ storage, locks, now = () => new Date() } = {}) 
     })
   }
 
-  function mutate(revision, prepare) {
+  function mutate(revision, prepare, verifyUncertain = false) {
     return exclusive(() => {
       const current = repository.read()
       if (!current.ok || current.status !== 'saved') {
@@ -93,7 +94,11 @@ export function createAppStore({ storage, locks, now = () => new Date() } = {}) 
       }
       const result = prepare(current.state, now())
       if (!result.ok) return result
-      const saved = repository.write(result.state, current.revision)
+      let saved = repository.write(result.state, current.revision)
+      if (verifyUncertain && saved.code === 'write-unverified') {
+        const verified = repository.read()
+        if (verified.ok && verified.status === 'saved' && verified.revision === JSON.stringify(result.state)) saved = verified
+      }
       if (!saved.ok) {
         if (saved.code === 'state-changed') load(false, 'tab-conflict')
         if (saved.code === 'unsupported-version') load(false)
@@ -157,6 +162,7 @@ export function createAppStore({ storage, locks, now = () => new Date() } = {}) 
     exportBackup,
     saveRoutine: (revision, input) => mutate(revision, state => prepareRoutine(state, input.id, input.name, input.exercises)),
     changeRoutine: (revision, input) => mutate(revision, state => prepareRoutineChange(state, input)),
+    activeWorkout: (revision, input) => mutate(revision, (state, today) => prepareActiveWorkout(state, input, today), true),
     completeWorkout: (revision, input) => mutate(revision, (state, today) => prepareAggregateWorkout(state, input, today)),
     claimWeekly: (revision, periodId) => mutate(revision, (state, today) => prepareWeeklyClaim(state, periodId, today)),
   }

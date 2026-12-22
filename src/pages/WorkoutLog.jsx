@@ -1,162 +1,268 @@
 import { useRef, useState } from 'react'
+import { Check, ChevronLeft, ChevronRight, Play, Plus } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import ExerciseModal from '../components/ExerciseModal.jsx'
+import Button from '../components/ui/Button.jsx'
+import Dialog from '../components/ui/Dialog.jsx'
+import Feedback from '../components/ui/Feedback.jsx'
+import Field from '../components/ui/Field.jsx'
+import Icon from '../components/ui/Icon.jsx'
 import { usePersistence, persistenceMessage } from '../persistence/appContext.js'
 import { createEntityId } from '../persistence/completion.js'
+import { workoutProgress, supportsSetLogging } from '../persistence/activeWorkout.js'
 
-function WorkoutLog() {
-  const { view, store } = usePersistence()
-  const [params] = useSearchParams()
-  const selected = view.state.routines.find(routine => routine.id === params.get('routine'))
-  const workouts = selected ? [selected] : view.state.routines
-  const [exerciseLogs, setExerciseLogs] = useState({})
-  const [feedback, setFeedback] = useState(null)
-  const [selectedExercise, setSelectedExercise] = useState(null)
-  const [saving, setSaving] = useState(false)
-  const pending = useRef(false)
-  const attempts = useRef(new Map())
+const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 })
+const kg = value => `${number.format(value)} kg`
+function asNumber(text) {
+  const value = text?.trim()
+  if (!value) return undefined
+  return /^-?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(value) ? Number(value.replace(',', '.')) : NaN
+}
+const inputValue = value => value == null ? '' : String(value)
 
-  function updateExerciseLog(workoutId, entryId, field, value) {
-    setExerciseLogs(previous => ({
-      ...previous,
-      [workoutId]: {
-        ...previous[workoutId],
-        [entryId]: { ...previous[workoutId]?.[entryId], [field]: value },
-      },
-    }))
+function SetFields({ draft, onChange, disabled }) {
+  return <div className="workout-fields">
+    <Field label="Reps" placeholder="Reps" type="text" inputMode="numeric" disabled={disabled}
+      value={draft.reps} onChange={event => onChange({ ...draft, reps: event.target.value })} />
+    <Field label="Load (kg)" placeholder="Weight (kg)" type="text" inputMode="decimal" disabled={disabled}
+      value={draft.load} onChange={event => onChange({ ...draft, load: event.target.value })} />
+  </div>
+}
+
+function TargetDialog({ entry, busy, onClose, onSave, children }) {
+  const [base] = useState(() => entry.targets ?? entry.prescription ?? {})
+  const [count, setCount] = useState(inputValue(base.setCount))
+  const [draft, setDraft] = useState({ reps: inputValue(base.reps), load: inputValue(base.weightKg) })
+  return <Dialog title="Edit session targets" onClose={onClose}>
+    <form className="plan-layout" onSubmit={event => {
+      event.preventDefault()
+      const targets = Object.fromEntries(Object.entries({
+        setCount: asNumber(count), reps: asNumber(draft.reps), weightKg: asNumber(draft.load),
+      }).filter(([, value]) => value !== undefined))
+      onSave({ base, targets })
+    }}>
+      <p className="gq-secondary">Leave any target blank. These changes apply only to this workout.</p>
+      <Field label="Planned sets" type="text" inputMode="numeric" disabled={busy} value={count} onChange={event => setCount(event.target.value)} />
+      <SetFields draft={draft} onChange={setDraft} disabled={busy} />
+      {children}
+      <Button type="submit" busy={busy}>Save targets</Button>
+    </form>
+  </Dialog>
+}
+
+function Workspace({ session, saving, run, open, drafts, updateDraft }) {
+  const selected = Math.max(0, session.entries.findIndex(entry => entry.id === session.currentEntryId))
+  const entry = session.entries[selected]
+  if (!entry) return <Feedback tone="warning">No exercises are available in this active session. You can discard it below.</Feedback>
+  const targets = entry.targets ?? entry.prescription ?? {}
+  const sets = entry.observation.sets
+  const progress = workoutProgress(session)
+  const draft = drafts[entry.id] ?? { reps: inputValue(targets.reps), load: inputValue(targets.weightKg) }
+  const supported = supportsSetLogging(entry)
+  const select = index => run({ action: 'select', entryId: session.entries[index].id })
+
+  async function log(event) {
+    event.preventDefault()
+    const setId = draft.setId ?? createEntityId()
+    updateDraft(entry.id, { ...draft, setId })
+    const result = await run({ action: 'log', entryId: entry.id, setId, base: draft.base,
+      reps: asNumber(draft.reps), weightKg: asNumber(draft.load) })
+    if (result?.ok) updateDraft(entry.id, null)
   }
 
-  async function completeWorkout(workout) {
+  return <div className="workout-grid">
+    <section className="plan-card workout-main" aria-labelledby="current-exercise">
+      <div className="plan-header">
+        <div>
+          <p className="gq-meta">Exercise {selected + 1} of {session.entries.length}</p>
+          <h2 className="gq-heading" id="current-exercise">{entry.exercise.name}</h2>
+          <p className="gq-meta capitalize">{[entry.exercise.target, entry.exercise.equipment].filter(Boolean).join(' · ')}</p>
+        </div>
+      </div>
+      <div className="workout-target">
+        <p className="gq-secondary">{targets.setCount === undefined ? 'Sets unspecified' : `${sets.length} of ${targets.setCount} planned sets`}
+          {targets.reps !== undefined && ` · ${number.format(targets.reps)} target reps`}
+          {targets.weightKg !== undefined && ` · ${kg(targets.weightKg)} target load`}</p>
+      </div>
+      {sets.length > 0 && <ol className="workout-sets" aria-label="Logged sets">
+        {sets.map((set, index) => <li key={set.id}>
+          <div><p className="gq-label"><Icon as={Check} /> Set {index + 1} logged</p>
+            <p className="gq-meta">{number.format(set.reps)} reps · {set.load.kind === 'external' ? kg(set.load.kg) : 'Load unavailable'}</p></div>
+          <div className="plan-actions">
+            <Button variant="ghost" disabled={saving} label={`Edit set ${index + 1}`} onClick={() => updateDraft(entry.id, {
+              setId: set.id, base: set, reps: String(set.reps), load: inputValue(set.load.kg),
+            })}>Edit</Button>
+            <Button variant="ghost" disabled={saving} label={`Remove set ${index + 1}`} onClick={() => open({
+              kind: 'remove', entry, set, number: index + 1,
+            })}>Remove</Button>
+          </div>
+        </li>)}
+      </ol>}
+      {supported ? <form className="workout-form" onSubmit={log}>
+        <h3 className="gq-card-title">{draft.base ? 'Edit logged set' : sets.length ? 'Next set' : 'First set'}</h3>
+        <SetFields disabled={saving} draft={draft} onChange={value => updateDraft(entry.id, value)} />
+        <div className="plan-actions">
+          <Button type="submit" busy={saving} busyLabel="Saving…" icon={draft.base ? Check : Plus}>
+            {draft.base ? 'Save set' : sets.length ? 'Log another set' : 'Log set'}
+          </Button>
+          {(draft.base || draft.setId) && <Button variant="secondary" onClick={() => updateDraft(entry.id, null)}>
+            {draft.base ? 'Cancel edit' : 'Reset entry'}
+          </Button>}
+        </div>
+        <p className="gq-meta">Use 0 kg for no external load. A set counts after you log it.</p>
+      </form> : <Feedback tone="info">This movement uses time or distance. Skip it here to avoid recording invented reps.</Feedback>}
+      <div className="plan-actions">
+        <Button variant="ghost" onClick={() => open({ kind: 'details', entry })}>More Info</Button>
+        {supported && <Button variant="ghost" onClick={() => open({ kind: 'targets', entry })}>Edit targets</Button>}
+      </div>
+      <nav className="plan-actions" aria-label="Exercise navigation">
+        <Button variant="secondary" icon={ChevronLeft} disabled={saving || selected === 0} onClick={() => select(selected - 1)}>Previous</Button>
+        <Button variant="secondary" icon={ChevronRight} disabled={saving || selected === session.entries.length - 1} onClick={() => select(selected + 1)}>Next exercise</Button>
+      </nav>
+    </section>
+    <aside className="plan-card workout-overview" aria-labelledby="session-overview">
+      <h2 className="gq-heading" id="session-overview">Session overview</h2>
+      <dl className="workout-metrics">
+        <div><dt className="gq-meta">Logged sets</dt><dd>{number.format(progress.sets)}</dd></div>
+        <div><dt className="gq-meta">Volume</dt><dd>{kg(progress.volumeKg)}</dd></div>
+      </dl>
+      <ol className="workout-exercises">
+        {session.entries.map((item, index) => <li key={item.id}>
+          <Button variant="ghost" disabled={saving} aria-current={index === selected ? 'step' : undefined}
+            onClick={() => select(index)}>{index + 1}. {item.exercise.name}</Button>
+          <span className="gq-meta">{item.observation.sets.length} logged</span>
+        </li>)}
+      </ol>
+    </aside>
+  </div>
+}
+
+export default function WorkoutLog() {
+  const { view, store } = usePersistence()
+  const [params] = useSearchParams()
+  const active = view.state.activeSession
+  const selected = view.state.routines.find(routine => routine.id === params.get('routine'))
+  const routines = selected ? [selected] : view.state.routines
+  const [dialog, setDialog] = useState(null)
+  const [feedback, setFeedback] = useState(null)
+  const [completed, setCompleted] = useState(null)
+  const [drafts, setDrafts] = useState({})
+  const [saving, setSaving] = useState(false)
+  const pending = useRef(false)
+  const startAttempt = useRef(null)
+  const sessionDrafts = active ? drafts[active.id] ?? {} : {}
+
+  function updateDraft(entryId, draft) {
+    setDrafts(previous => ({ ...previous, [active.id]: { ...previous[active.id], [entryId]: draft } }))
+  }
+
+  function open(next) {
+    setFeedback(null)
+    setDialog({ ...next, sessionId: active.id, revision: view.revision })
+  }
+
+  async function run(input, revision = view.revision) {
     if (pending.current) return
     pending.current = true
     setSaving(true)
-    const id = attempts.current.get(workout.id) ?? createEntityId()
-    attempts.current.set(workout.id, id)
-    const result = await store.completeWorkout(view.revision, {
-      id, routineId: workout.id, logs: exerciseLogs[workout.id] ?? {},
-    })
-    setFeedback(result.ok
-      ? { ok: true, text: `Quest completed! +${result.session.xpEarned} XP` }
-      : { ok: false, text: persistenceMessage(result.code) })
-    if (result.ok || result.code === 'already-completed') {
-      setExerciseLogs(previous => {
-        const next = { ...previous }
-        delete next[workout.id]
-        return next
-      })
-      attempts.current.delete(workout.id)
+    setFeedback(null)
+    const result = await store.activeWorkout(revision, { id: active?.id, ...input })
+    if (result.ok) {
+      if (input.action === 'complete') setCompleted(result.session)
+      if (input.action === 'discard') setFeedback({ ok: true, message: 'Workout discarded.' })
+      if (input.action === 'complete' || input.action === 'discard' || input.action === 'start') setDrafts({})
+      if (input.action === 'start') setCompleted(null)
+      setDialog(null)
+    } else {
+      if (result.code === 'state-changed') {
+        // Confirmation applies only to the reviewed revision. A retry requires reviewing it again.
+        if (['complete', 'discard', 'remove'].includes(input.action)) setDialog(null)
+      }
+      setFeedback({ ok: false, message: persistenceMessage(result.code) })
     }
     pending.current = false
     setSaving(false)
+    return result
   }
 
-  return (
-    <div>
-      <h1 className="mb-6 text-3xl font-bold">Workout Log</h1>
+  function start(routineId) {
+    if (startAttempt.current?.routineId !== routineId) startAttempt.current = { routineId, id: createEntityId() }
+    void run({ action: 'start', ...startAttempt.current }).then(result => {
+      if (result?.ok) startAttempt.current = null
+    })
+  }
 
-      {selected && <Link className="gq-button mb-4" data-variant="secondary" to="/workout-log">All routines</Link>}
-      {feedback && <p className="mb-4" role={feedback.ok ? 'status' : 'alert'}>{feedback.text}</p>}
-      {workouts.length === 0 ? (
-        <p className="text-slate-400">
-          No workouts created yet. Create your first workout first.
-        </p>
-      ) : (
-        <div className="grid gap-4">
-          {workouts.map((workout) => (
-            <div
-              key={workout.id}
-              className="rounded-xl border border-slate-800 bg-slate-900 p-5"
-            >
-              <h2 className="text-xl font-bold">{workout.name}</h2>
+  const visibleDialog = active?.id === dialog?.sessionId ? dialog : null
+  const message = feedback && <Feedback tone={feedback.ok ? 'success' : 'error'}>{feedback.message}</Feedback>
+  const progress = active && workoutProgress(active)
+  const close = () => { if (!pending.current) setDialog(null) }
 
-              <div className="mt-4 grid gap-4">
-                {workout.entries.map(({ id, exercise, catalog }) => {
-                  const log = exerciseLogs[workout.id]?.[id]
-
-                  return (
-                    <div key={id} className="rounded-lg bg-slate-800 p-4">
-                      <div className="flex items-start justify-between gap-2">
-                        <h3 className="min-w-0 font-semibold capitalize">{exercise.name}</h3>
-                        <button type="button" aria-label={`Details for ${exercise.name}`}
-                          onClick={() => setSelectedExercise({ ...catalog, ...exercise })}
-                          className="min-h-11 shrink-0 rounded bg-slate-700 px-3 py-1 text-sm">More Info</button>
-                      </div>
-
-                      <p className="text-sm capitalize text-slate-400">
-                        {exercise.target} • {exercise.equipment}
-                      </p>
-
-                      <div className="mt-3 grid gap-3 md:grid-cols-3">
-                        <input
-                          type="number"
-                          placeholder="Sets"
-                          aria-label="Sets"
-                          disabled={saving}
-                          value={log?.sets || ''}
-                          onChange={(e) =>
-                            updateExerciseLog(
-                              workout.id,
-                              id,
-                              'sets',
-                              e.target.value
-                            )
-                          }
-                          className="min-h-11 min-w-0 rounded bg-slate-900 p-2"
-                        />
-
-                        <input
-                          type="number"
-                          placeholder="Reps"
-                          aria-label="Reps"
-                          disabled={saving}
-                          value={log?.reps || ''}
-                          onChange={(e) =>
-                            updateExerciseLog(
-                              workout.id,
-                              id,
-                              'reps',
-                              e.target.value
-                            )
-                          }
-                          className="min-h-11 min-w-0 rounded bg-slate-900 p-2"
-                        />
-
-                        <input
-                          type="number"
-                          placeholder="Weight (kg)"
-                          aria-label="Weight (kg)"
-                          disabled={saving}
-                          value={log?.weight || ''}
-                          onChange={(e) =>
-                            updateExerciseLog(
-                              workout.id,
-                              id,
-                              'weight',
-                              e.target.value
-                            )
-                          }
-                          className="min-h-11 min-w-0 rounded bg-slate-900 p-2"
-                        />
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-
-              <button
-                disabled={saving}
-                onClick={() => completeWorkout(workout)}
-                className="mt-4 min-h-12 rounded bg-green-600 px-4 py-2 font-medium"
-              >
-                Complete Quest
-              </button>
-            </div>
-          ))}
-        </div>
+  return <div className="plan-layout workout-page">
+    <header className="plan-header">
+      <div>
+        <p className="gq-meta">{active ? 'Active workout' : 'Train'}</p>
+        <h1 className="gq-title">{active?.routineName ?? 'Workout Log'}</h1>
+      </div>
+      {!active && selected && <Link to="/workout-log" className="gq-button" data-variant="secondary">All routines</Link>}
+    </header>
+    {!visibleDialog && message}
+    {active ? <>
+      {params.get('routine') && params.get('routine') !== active.routineId && (
+        <Feedback tone="info">You have an active workout. Finish or discard it before starting another.</Feedback>
       )}
-      {selectedExercise && <ExerciseModal exercise={selectedExercise} onClose={() => setSelectedExercise(null)} />}
-    </div>
-  )
+      <Workspace session={active} saving={saving} run={run} open={open} drafts={sessionDrafts} updateDraft={updateDraft} />
+      <footer className="plan-actions plan-editor-footer">
+        <Button disabled={saving} onClick={() => {
+          if (!progress.sets) setFeedback({ ok: false, message: persistenceMessage('empty-workout') })
+          else open({ kind: 'complete' })
+        }}>Finish workout</Button>
+        <Button variant="ghost" disabled={saving} onClick={() => open({ kind: 'discard' })}>Discard workout</Button>
+      </footer>
+    </> : <>
+      {completed && <section className="plan-card workout-result" aria-labelledby="workout-completed">
+        <h2 id="workout-completed" className="gq-heading"><Icon as={Check} /> Workout saved</h2>
+        <p className="gq-secondary">{completed.routineName} · {kg(completed.volumeKg)} · +{completed.xpEarned} XP</p>
+        <div><Link className="gq-button" data-variant="secondary" to="/history">View history</Link></div>
+      </section>}
+      <section className="plan-layout" aria-labelledby="choose-routine">
+        <h2 id="choose-routine" className="gq-heading">Choose a routine</h2>
+        {!routines.length && <p className="gq-secondary">Create a routine in Plans to start a workout.</p>}
+        {routines.map(routine => <div key={routine.id} className="plan-card workout-start">
+          <div><h3 className="gq-card-title">{routine.name}</h3>
+            <p className="gq-meta">{routine.entries.length} {routine.entries.length === 1 ? 'exercise' : 'exercises'}</p></div>
+          <Button icon={Play} busy={saving} disabled={!routine.entries.length} onClick={() => start(routine.id)}>Start workout</Button>
+        </div>)}
+      </section>
+    </>}
+    {visibleDialog?.kind === 'details' && (
+      <ExerciseModal exercise={{ ...visibleDialog.entry.catalog, ...visibleDialog.entry.exercise }} onClose={close} />
+    )}
+    {visibleDialog?.kind === 'targets' && <TargetDialog entry={visibleDialog.entry} busy={saving} onClose={close}
+      onSave={input => run({ action: 'targets', entryId: visibleDialog.entry.id, ...input })}>
+      {message}
+    </TargetDialog>}
+    {visibleDialog && ['complete', 'discard', 'remove'].includes(visibleDialog.kind) && (
+      <Dialog title={visibleDialog.kind === 'complete' ? (progress.unfinished ? 'Finish partial workout?' : 'Finish workout?') :
+        visibleDialog.kind === 'discard' ? 'Discard this workout?' : `Remove set ${visibleDialog.number}?`} onClose={close}>
+        <div className="plan-layout">
+          <p className="gq-secondary">{visibleDialog.kind === 'complete'
+            ? `${progress.sets} logged sets will be saved. ${progress.unfinished ? `${progress.unfinished} exercise targets are unfinished. ` : ''}Only logged sets count.`
+            : visibleDialog.kind === 'discard'
+              ? 'The active session and its entered data will be discarded. Previous workouts stay available and no XP is awarded.'
+              : 'This set will be removed from your active workout and its recorded volume.'}</p>
+          {message}
+          <div className="plan-actions">
+            <Button variant="secondary" disabled={saving} onClick={close}>Cancel</Button>
+            <Button busy={saving} busyLabel="Saving…" variant={visibleDialog.kind === 'complete' ? 'primary' : 'destructive'}
+              onClick={() => run({
+                action: visibleDialog.kind, id: visibleDialog.sessionId, entryId: visibleDialog.entry?.id,
+                setId: visibleDialog.set?.id, base: visibleDialog.set,
+              }, visibleDialog.revision)}>
+              {visibleDialog.kind === 'complete' ? 'Save workout' : visibleDialog.kind === 'discard' ? 'Discard session' : 'Remove logged set'}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+    )}
+  </div>
 }
-
-export default WorkoutLog

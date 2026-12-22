@@ -107,7 +107,9 @@ export function routineIsValid(routine) {
 export function recordedEntriesAreValid(entries, active = false) {
   if (!uniqueRows(entries, entry => entryIsValid(entry) &&
     observationIsValid(entry.observation) && entry.observation.kind === 'individual-sets' &&
-    (active || entry.observation.sets.length > 0))) return false
+    (entry.catalog === undefined || isObject(entry.catalog)) &&
+    (active ? (entry.prescription === undefined || prescriptionIsValid(entry.prescription)) &&
+      (entry.targets === undefined || prescriptionIsValid(entry.targets)) : entry.observation.sets.length > 0))) return false
   const setIds = entries.flatMap(entry => entry.observation.sets.map(set => set.id))
   return new Set(setIds).size === setIds.length
 }
@@ -139,7 +141,8 @@ export function sessionIsValid(session, active = false) {
   if (active) {
     return recordedSets && isInstant(session.startedAt) && isInstant(session.updatedAt) &&
       session.startedAt <= session.updatedAt && session.completedAt === undefined &&
-      session.xpEarned === undefined && session.volumeKg === undefined
+      session.xpEarned === undefined && session.volumeKg === undefined &&
+      (session.currentEntryId === undefined || session.entries.some(entry => entry.id === session.currentEntryId))
   }
 
   if (!isInstant(session.completedAt) ||

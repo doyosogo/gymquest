@@ -53,6 +53,10 @@ export default function Plans() {
           </Link>}
         </div>
       </header>
+      {view.state.activeSession && <div className="plan-card workout-start">
+        <div><p className="gq-meta">Workout in progress</p><p className="gq-label">{view.state.activeSession.routineName}</p></div>
+        <Link to="/workout-log" className="gq-button" data-variant="primary">Resume workout</Link>
+      </div>}
       {feedback && <Feedback tone={feedback.ok ? 'success' : 'error'}>{feedback.text}</Feedback>}
       {view.state.routines.length ? (
         <ul className="plan-grid">

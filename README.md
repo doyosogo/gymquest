@@ -11,7 +11,7 @@ I built this project to improve my React skills while creating something that I 
 - Create custom workout plans
 - Browse 171 bundled exercises and filter by muscle group and equipment
 - View exercise details and text instructions
-- Log workouts with sets, reps, and weight
+- Start and resume workouts, then log and edit individual sets
 - Earn XP for completed workouts
 - Level system with progression tracking
 - Weekly quest system with rewards
@@ -44,7 +44,7 @@ The bundled exercise library covers common gym and conditioning movements. Searc
 ## How It Works
 
 1. Create a workout plan using exercises from the bundled library.
-2. Complete your workout and log sets, reps, and weight.
+2. Start a routine, log individual sets, then explicitly finish the workout.
 3. Earn XP based on completed exercises.
 4. Level up your profile and improve your streak.
 5. Complete weekly quests for bonus rewards.

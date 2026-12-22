@@ -20,7 +20,7 @@ At the existing wide breakpoint of 80 rem, the 240 px sidebar stays in view duri
 
 `PageContainer.jsx` provides wide (96 rem), standard (72 rem), form (52 rem) and reading (44 rem) widths. Forms stay aligned with the desktop content gutter and fit smaller screens. The reading container centres blocking startup views. Pages keep their own content structure and can use surface primitives selectively.
 
-New location entries move focus to the main landmark and scroll to the top. Back and forward restore the recorded offset for that entry during the mounted application session. The skip link precedes the navigation in keyboard order. Route fades are disabled under reduced motion. Native dialogs keep their existing Escape and focus restoration behaviour. Scroll positions are session memory and cannot restore unsaved workout inputs after leaving the logger.
+New location entries move focus to the main landmark and scroll to the top. Back and forward restore the recorded offset for that entry during the mounted application session. The skip link precedes the navigation in keyboard order. Route fades are disabled under reduced motion. Native dialogs keep their existing Escape and focus restoration behaviour. Scroll positions are session memory. The workout workspace separately persists logged sets, saved targets and the current exercise. Unsubmitted workout input stays in the mounted page.
 
 ## Local data and recovery
 
