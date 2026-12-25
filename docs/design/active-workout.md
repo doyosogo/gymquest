@@ -8,7 +8,7 @@ Desktop and tablet retain the workout workspace beside a session overview. At wi
 
 The focused workspace puts the exercise position, logged sets, labelled rep and load fields and primary action before secondary controls. The log action sits in a dedicated fixed bottom area on phones. The page reserves clearance and the area follows the visible viewport when that API reports a keyboard inset. Numeric inputs use numeric and decimal keyboard hints. Logged-set editing focuses the rep input, and holding Enter does not repeat submission.
 
-The [rest timer](../architecture/rest-timer.md) sits below set entry. It displays time with tabular numerals, announces status changes instead of ticks, and offers accessible controls and settings. Finish and discard remain explicit actions below the workspace and use confirmation dialogs.
+The [rest timer](../architecture/rest-timer.md) sits below set entry. It displays time with tabular numerals, announces status changes instead of ticks, and offers accessible controls and settings. Finish and discard remain explicit actions below the workspace and use confirmation dialogs. A verified finish opens the [workout summary](workout-history.md) for the saved session. Failed completion leaves the workout and confirmation available for retry.
 
 ## Visual verification
 

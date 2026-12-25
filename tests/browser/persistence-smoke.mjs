@@ -8,10 +8,10 @@ const stateKey = 'gymquest:state:v1'
 const backupKey = 'gymquest:legacy-backup:v1'
 const preview = 'http://127.0.0.1:4177'
 const dev = 'http://127.0.0.1:4178'
-const output = resolve('docs/screenshots/milestone-11')
+const output = resolve('docs/screenshots/milestone-12')
 await mkdir(output, { recursive: true })
-await mkdir(resolve('node_modules/.cache/gymquest-m11'), { recursive: true })
-const downloads = await mkdtemp(resolve('node_modules/.cache/gymquest-m11/downloads-'))
+await mkdir(resolve('node_modules/.cache/gymquest-m12'), { recursive: true })
+const downloads = await mkdtemp(resolve('node_modules/.cache/gymquest-m12/downloads-'))
 
 const { webSocketDebuggerUrl } = await fetch('http://127.0.0.1:9227/json/version').then(result => result.json())
 const socket = new WebSocket(webSocketDebuggerUrl)
@@ -202,7 +202,10 @@ async function startWorkout(page) {
 }
 
 async function log(page, weight, start = true) {
-  if (start) await startWorkout(page)
+  if (start) {
+    if (await page.js('location.pathname') !== '/workout-log') await page.link('Workouts', 'Workout Log')
+    await startWorkout(page)
+  }
   for (let index = 0; index < 3; index++) {
     await logSet(page, '8', weight, index ? 'Log another set' : 'Log set')
     await page.until(includes(`Set ${index + 1} logged`))
@@ -395,7 +398,7 @@ try {
   assert.equal(JSON.parse(backup.keys.workouts)[0].exercises[0].instructions[0], 'Pause briefly.')
   await old.click('Confirm migration')
   await old.until(includes('Workout History'))
-  await old.until(includes('1440 kg'))
+  await old.until(includes('1,440 kg'))
   const originalHistory = (await old.state()).completedSessions
   assert.equal((await old.state()).progression.xp, 220)
   await old.link('Quests', 'Achievements')
@@ -463,6 +466,7 @@ try {
   await fresh.js(`window.testFailKey = '${stateKey}'`)
   await finish(fresh)
   await fresh.until(includes('GymQuest could not save the change'))
+  assert.equal(await fresh.js('location.pathname'), '/workout-log')
   assert.equal((await fresh.state()).activeSession.entries[0].observation.sets[0].load.kg, 0)
   assert.equal((await fresh.state()).completedSessions.length, 1)
   await fresh.js(`window.testFailKey = null; window.testUnverifyKey = '${stateKey}'`)
@@ -865,7 +869,6 @@ try {
   assert.equal(await workout.js('document.querySelector("input[placeholder^=Weight]").value'), '60')
   assert.deepEqual((await workout.state()).activeSession.entries[0].observation.sets, [])
   const attempt = (await workout.state()).activeSession.id
-  const shots = { 1440: 'desktop', 768: 'tablet', 390: 'mobile', 320: 'small-mobile' }
   for (const [width, height] of sizes) {
     console.log('ACTIVE WORKOUT', width, height, JSON.stringify(await resize(workout, width, height)))
     if (width < 768) {
@@ -878,7 +881,6 @@ try {
       assert.equal(await workout.js(`document.querySelector('.gq-shell-header').checkVisibility()`), false)
       console.log('FOCUSED FIRST VIEW', width, JSON.stringify(firstView))
     }
-    if (shots[width]) await workout.shot(`focused-workout-${shots[width]}.png`)
   }
   assert.ok(await workout.js('document.querySelector("input[placeholder=Reps]").getBoundingClientRect().height >= 44'))
   assert.equal(await workout.js(`document.querySelector('input[placeholder="Reps"]').labels[0].textContent`), 'Reps')
@@ -912,9 +914,6 @@ try {
   await workout.until(status('running'))
   assert.equal((await workout.state()).activeSession.rest.durationSeconds, 90)
   await resize(workout, 390, 844)
-  const showTimer = () => workout.js(`document.querySelector('.workout-rest').scrollIntoView({ block: 'center' })`)
-  await showTimer()
-  await workout.shot('rest-timer-running-mobile.png')
   await workout.js(`window.testFailKey = '${stateKey}'`)
   const running = (await workout.state()).activeSession.rest
   await workout.click('Pause rest')
@@ -930,15 +929,12 @@ try {
   await workout.click('Subtract 15 seconds')
   await workout.until(`JSON.parse(localStorage.getItem('${stateKey}')).activeSession.rest.countdown.spanMs === ${paused}`)
   assert.equal((await workout.state()).activeSession.rest.countdown.spanMs, paused)
-  await showTimer()
-  await workout.shot('rest-timer-paused-mobile.png')
   await workout.click('Resume rest')
   await workout.until(status('running'))
   await workout.click('Skip rest')
   await workout.until(status('idle'))
   await workout.click('Rest settings')
   await workout.until(includes('Rest duration (seconds)'))
-  await workout.shot('rest-timer-settings.png')
   await workout.click('30 s')
   assert.equal(await workout.js(`document.querySelector('dialog [aria-pressed="true"]').textContent`), '30 s')
   const duration = value => workout.js(`(() => {
@@ -952,8 +948,6 @@ try {
   await workout.click('Start rest')
   await workout.until(status('complete'))
   assert.equal(await workout.js(`document.querySelector('.workout-rest [role=status]').textContent`), 'Rest complete')
-  await showTimer()
-  await workout.shot('rest-timer-complete-mobile.png')
   await workout.click('Reset rest')
   await workout.until(status('paused'))
   await workout.click('Rest settings')
@@ -980,7 +974,6 @@ try {
   assert.deepEqual((await workout.state()).activeSession.rest.countdown, pausedTimer)
   await resize(workout, 390, 844)
   await workout.js('window.scrollTo(0, 0)')
-  await workout.shot('focused-workout-logged-sets.png')
   await workout.js(`[...document.querySelectorAll('button')].find(node => node.textContent === 'Next exercise').focus()`)
   await press(workout, 'Enter', 13)
   await workout.until(includes('Exercise 2 of 3'))
@@ -1005,11 +998,14 @@ try {
   assert.ok(Number(shown.split(':')[1]) <= 60)
   assert.deepEqual((await workout.state()).activeSession, logged)
   await workout.js(`Date.now = window.realNow; document.dispatchEvent(new Event('visibilitychange'))`)
+  await workout.route('/history', 'Workout History')
+  assert.deepEqual((await workout.state()).activeSession, logged)
+  await workout.route('/workout-log', 'Exercise 2 of 3')
+  assert.deepEqual((await workout.state()).activeSession, logged)
   await workout.js(`[...document.querySelectorAll('main a')].find(link => link.textContent.trim() === 'Leave workout').click()`)
   await workout.until(includes('Ready to train.'))
   await workout.until(includes('Resume workout'))
   assert.equal(await workout.js(`document.querySelector('.gq-shell-header').checkVisibility()`), true)
-  await workout.shot('workout-resume-mobile.png')
   await mainLink(workout, '/workout-log')
   await workout.until(includes('Exercise 2 of 3'))
   await workout.close()
@@ -1053,7 +1049,12 @@ try {
   assert.equal(session.rest, undefined)
   assert.deepEqual(finished.completedSessions.slice(0, -1), workoutFixture.completedSessions)
   assert.equal(finished.progression.xp, workoutFixture.progression.xp + 20)
-  await workout.reload('Choose a routine')
+  await workout.until(includes('Partial workout'))
+  assert.equal(await workout.js(`document.querySelectorAll('.review-sets tbody tr').length`), 3)
+  await resize(workout, 1440, 900)
+  await workout.shot('workout-partial-summary.png')
+  await workout.reload('Workout saved')
+  assert.deepEqual(await workout.state(), finished)
   assert.equal((await workout.state()).completedSessions.filter(item => item.id === attempt).length, 1)
 
   await workout.route('/workout-log?routine=upper', 'Choose a routine')
@@ -1078,6 +1079,134 @@ try {
   await workout.until(includes('Workout discarded'))
   assert.deepEqual(await workout.state(), finished)
   console.log('PASS focused workout and rest timer: sticky controls, set edits, navigation, recovery, timer transitions, failures, conflicts and cleanup')
+
+  const reviewFixture = dashboardFixture()
+  const reviewPlan = reviewFixture.routines.find(routine => routine.id === 'upper')
+  reviewPlan.entries.forEach((entry, index) => {
+    entry.prescription = { setCount: index === 0 ? 2 : 1, reps: 8, weightKg: [60, 45, 20][index] }
+  })
+  const reviewContext = await newContext()
+  const review = await tab(reviewContext, preview, { [stateKey]: JSON.stringify(reviewFixture) })
+  await review.command('Emulation.setEmulatedMedia', reduce)
+  await review.route('/workout-log?routine=upper', 'Choose a routine')
+  await startWorkout(review)
+  await logSet(review, '8', '62.5')
+  await review.until(includes('Set 1 logged'))
+  await logSet(review, '7', '60', 'Log another set')
+  await review.until(includes('Set 2 logged'))
+  await review.click('Next exercise')
+  await review.until(includes('Exercise 2 of 3'))
+  await logSet(review, '10', '45')
+  await review.until(includes('Set 1 logged'))
+  await review.click('Next exercise')
+  await review.until(includes('Exercise 3 of 3'))
+  await logSet(review, '8', '20')
+  await review.until(includes('Set 1 logged'))
+  await finish(review, true)
+  await review.until(includes('New personal records'))
+  await review.until(includes('1,530 kg'))
+  await review.until(includes('+80 XP'))
+  assert.equal(await review.js('document.querySelectorAll(".review-sets tbody tr").length'), 4)
+  const full = await review.state()
+  const completed = full.completedSessions.at(-1)
+  const detailPath = '/history/' + encodeURIComponent(completed.id)
+  assert.equal(await review.js('location.pathname'), detailPath + '/complete')
+  assert.equal(completed.xpEarned, 80)
+  assert.equal(completed.volumeKg, 1530)
+  assert.deepEqual(full.completedSessions.slice(0, -1), reviewFixture.completedSessions)
+  assert.equal(full.progression.xp, reviewFixture.progression.xp + 80)
+  assert.equal(await review.js('document.querySelector(".review-records li").innerText.includes("Max load 62.5 kg")'), true)
+  const completionCaptures = { 1440: 'desktop', 390: 'mobile', 320: 'small-mobile' }
+  for (const [width, height] of sizes) {
+    console.log('COMPLETION', width, height, JSON.stringify(await resize(review, width, height)))
+    if (width < 768) {
+      const frame = await review.js(`[
+        document.querySelector('.review-metrics').getBoundingClientRect().bottom,
+        document.querySelector('nav[aria-label="Main navigation"]').getBoundingClientRect().top,
+      ]`)
+      assert.ok(frame[0] <= frame[1])
+      console.log('COMPLETION METRIC CLEARANCE', width, frame[1] - frame[0])
+    }
+    if (completionCaptures[width]) await review.shot(`workout-complete-${completionCaptures[width]}.png`)
+  }
+  await review.reload('Workout saved')
+  await review.until(includes('+80 XP'))
+  assert.deepEqual(await review.state(), full)
+  assert.deepEqual(await review.js('window.testWrites'), [])
+  const directReview = await tab(reviewContext)
+  await directReview.route(detailPath + '/complete', 'Workout saved')
+  assert.equal(await directReview.js('Boolean(document.querySelector(".review-records"))'), false)
+  assert.deepEqual(await directReview.state(), full)
+  await mainLink(review, detailPath)
+  await review.until(includes('Workout details'))
+  for (const [width, height] of sizes) {
+    console.log('WORKOUT DETAIL', width, height, JSON.stringify(await resize(review, width, height)))
+    if (width === 1440 || width === 390) await review.shot(`workout-detail-${width === 1440 ? 'desktop' : 'mobile'}.png`)
+  }
+  await review.link('History', 'Workout History')
+  assert.equal(await review.js('document.querySelector(".review-history a").getAttribute("href")'), detailPath)
+  for (const [width, height] of sizes) {
+    console.log('TRAINING HISTORY', width, height, JSON.stringify(await resize(review, width, height)))
+    if (width === 1440 || width === 390) await review.shot(`history-${width === 1440 ? 'desktop' : 'mobile'}.png`)
+  }
+  const period = value => review.js(`(() => {
+    const select = document.querySelector('#workout-period')
+    select.value = ${JSON.stringify(value)}
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  })()`)
+  await resize(review, 1440, 900)
+  await review.js(`document.querySelector('input[placeholder="Workout name"]').focus()`)
+  await review.fill('Workout name', 'lower')
+  await review.until(includes('3 matching workouts'))
+  assert.equal(await review.js('document.activeElement.placeholder'), 'Workout name')
+  await period('week')
+  await review.until(includes('1 matching workout'))
+  await review.shot('history-filtered.png')
+  await review.fill('Workout name', 'unmatched query')
+  await review.until(includes('No workouts match your search'))
+  await review.click('Clear filters')
+  await review.until(includes('7 matching workouts'))
+  await mainLink(review, detailPath)
+  await review.until(includes('Workout details'))
+  await review.js('history.back()')
+  await review.until(includes('Workout History'))
+  await review.js('history.forward()')
+  await review.until(includes('Workout details'))
+  assert.deepEqual(await review.js('window.testWrites'), [])
+  await review.route('/history/not-a-real-session', 'Workout unavailable')
+  assert.deepEqual(await review.state(), full)
+  assert.deepEqual(await review.js('window.testWrites'), [])
+
+  const emptyHistory = await tab(await newContext())
+  await emptyHistory.command('Emulation.setEmulatedMedia', reduce)
+  await emptyHistory.route('/history', 'No completed workouts yet')
+  await resize(emptyHistory, 390, 844)
+  await emptyHistory.shot('history-empty.png')
+
+  await old.command('Emulation.setEmulatedMedia', reduce)
+  const aggregateSession = originalHistory.find(item => item.entries.length > 0)
+  const aggregateBefore = await old.state()
+  await old.route('/history/' + encodeURIComponent(aggregateSession.id), 'Aggregate workout')
+  await old.until(includes('3 sets × 8 reps × 60 kg'))
+  assert.equal(await old.js('document.querySelectorAll(".review-sets").length'), 0)
+  assert.deepEqual(await old.state(), aggregateBefore)
+  await resize(old, 1440, 900)
+  await old.shot('legacy-workout-detail.png')
+
+  const uncommon = structuredClone(full)
+  uncommon.completedSessions.push({
+    id: 'legacy:large-review', source: 'legacy', completedAt: '2026-01-01T12:00:00.000Z',
+    routineName: 'SyntheticLongWorkoutName'.repeat(10), exercisesCompleted: 1, volumeKg: 2e15,
+    entries: [{ id: 'legacy:long-entry', exercise: { name: 'SyntheticLongExerciseName'.repeat(10) },
+      observation: { kind: 'legacy-aggregate', setCount: 2, reps: 10, weightKg: 1e14 } }],
+  })
+  uncommon.completedSessions = [uncommon.completedSessions.at(-1)]
+  const limited = await tab(await newContext(), preview, { [stateKey]: JSON.stringify(uncommon) })
+  await limited.route('/history?period=week', 'No workouts fall in the selected period')
+  await limited.route('/history/legacy%3Alarge-review', 'SyntheticLongExerciseName')
+  assert.ok(!(await limited.js(includes('XP earned'))))
+  console.log('LONG WORKOUT REVIEW', JSON.stringify(await resize(limited, 320, 568)))
+  console.log('PASS review and history: verified summaries, actual counts, transient PRs, refresh, filters, details, aggregate data and missing sessions')
 
   const showcase = await tab(await newContext(), dev)
   await showcase.route('/tests/fixtures/design/', 'Design system')

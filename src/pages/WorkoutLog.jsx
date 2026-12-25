@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Play, Plus } from 'lucide-react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Brand from '../components/Brand.jsx'
 import RestTimer, { RestSettings } from '../components/RestTimer.jsx'
 import ExerciseModal from '../components/ExerciseModal.jsx'
@@ -12,6 +12,8 @@ import Icon from '../components/ui/Icon.jsx'
 import { usePersistence, persistenceMessage } from '../persistence/appContext.js'
 import { createEntityId } from '../persistence/completion.js'
 import { workoutProgress, supportsSetLogging } from '../persistence/activeWorkout.js'
+
+import { workoutPath } from '../utils/workoutHistory.js'
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 })
 const kg = value => `${number.format(value)} kg`
@@ -172,6 +174,7 @@ function Workspace({ session, saving, run, open, drafts, updateDraft }) {
 
 export default function WorkoutLog() {
   const { view, store } = usePersistence()
+  const navigate = useNavigate()
   const [params] = useSearchParams()
   const active = view.state.activeSession
   const selected = view.state.routines.find(routine => routine.id === params.get('routine'))
@@ -179,7 +182,6 @@ export default function WorkoutLog() {
   const [dialog, setDialog] = useState(null)
   const [feedback, setFeedback] = useState(null)
   const [setNotice, setSetNotice] = useState(null)
-  const [completed, setCompleted] = useState(null)
   const [drafts, setDrafts] = useState({})
   const [saving, setSaving] = useState(false)
   const pending = useRef(false)
@@ -206,10 +208,14 @@ export default function WorkoutLog() {
         const count = result.state.activeSession.entries.find(entry => entry.id === input.entryId).observation.sets.length
         setSetNotice({ key: input.setId, message: input.base ? 'Set updated.' : `Set logged. ${count} sets for this exercise.` })
       }
-      if (input.action === 'complete') setCompleted(result.session)
+      if (input.action === 'complete') {
+        navigate(workoutPath(result.session.id, true), {
+          replace: true,
+          state: { sessionId: result.session.id, records: result.recordHighlights, unfinished: result.unfinishedExercises },
+        })
+      }
       if (input.action === 'discard') setFeedback({ ok: true, message: 'Workout discarded.' })
       if (input.action === 'complete' || input.action === 'discard' || input.action === 'start') setDrafts({})
-      if (input.action === 'start') setCompleted(null)
       setDialog(null)
     } else {
       if (result.code === 'state-changed') {
@@ -262,11 +268,6 @@ export default function WorkoutLog() {
         <Button variant="ghost" disabled={saving} onClick={() => open({ kind: 'discard' })}>Discard workout</Button>
       </footer>
     </> : <>
-      {completed && <section className="plan-card workout-result" aria-labelledby="workout-completed">
-        <h2 id="workout-completed" className="gq-heading"><Icon as={Check} /> Workout saved</h2>
-        <p className="gq-secondary">{completed.routineName} · {kg(completed.volumeKg)} · +{completed.xpEarned} XP</p>
-        <div><Link className="gq-button" data-variant="secondary" to="/history">View history</Link></div>
-      </section>}
       <section className="plan-layout" aria-labelledby="choose-routine">
         <h2 id="choose-routine" className="gq-heading">Choose a routine</h2>
         {!routines.length && <p className="gq-secondary">Create a routine in Plans to start a workout.</p>}

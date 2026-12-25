@@ -13,6 +13,7 @@ import WorkoutLog from './pages/WorkoutLog'
 import Achievements from './pages/Achievements'
 import PersonalRecords from './pages/PersonalRecords'
 import History from './pages/History'
+import WorkoutReview from './pages/WorkoutReview.jsx'
 
 function App() {
   const location = useLocation()
@@ -39,6 +40,8 @@ function App() {
             <Route path="/records" element={<PersonalRecords />} />
             <Route path="/achievements" element={<Achievements />} />
             <Route path="/history" element={<History />} />
+            <Route path="/history/:sessionId" element={<WorkoutReview />} />
+            <Route path="/history/:sessionId/complete" element={<WorkoutReview summary />} />
           </Routes>
         </motion.div>
       </PersistenceStatus>

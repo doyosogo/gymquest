@@ -58,7 +58,10 @@ export function prepareActiveWorkout(state, input, today) {
     if (!entries.length) return fail('empty-workout')
     const result = prepareCompletion(state, { id, entries, totalExercises: active.entries.length, completedAt: updatedAt })
     if (!result.ok) return result
-    return { ...result, state: { ...result.state, progression: legacyStreak(result.state.progression, today) } }
+    return {
+      ...result, unfinishedExercises: workoutProgress(active).unfinished,
+      state: { ...result.state, progression: legacyStreak(result.state.progression, today) },
+    }
   }
 
   const rest = active.rest ?? DEFAULT_REST

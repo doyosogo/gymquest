@@ -10,6 +10,7 @@ import { usePersistence, persistenceMessage } from '../persistence/appContext.js
 import { workoutProgress } from '../persistence/activeWorkout.js'
 import { getDashboardData } from '../utils/insightUtils.js'
 import { getWeeklyQuestProgress } from '../utils/questUtils.js'
+import { workoutPath } from '../utils/workoutHistory.js'
 import ridge from '../assets/dashboard-ridge.svg'
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 })
@@ -129,7 +130,7 @@ function RecentWorkouts({ workouts }) {
       {workouts.length ? <ul className="dash-list">
         {workouts.map(workout => (
           <li key={workout.id}>
-            <div><strong>{workout.routineName}</strong>
+            <div><Link className="review-recent-link" to={workoutPath(workout.id)}>{workout.routineName}</Link>
               <p className="gq-meta">
                 <time dateTime={workout.completedAt}>{shortDate.format(new Date(workout.completedAt))}</time>
                 {workout.exercisesCompleted != null && ` · ${plural(workout.exercisesCompleted, 'exercise')}`}

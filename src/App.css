@@ -425,3 +425,45 @@
     .workout-log-action .gq-button { width: 100%; }
   }
 }
+
+@layer components {
+  .review-page { min-width: 0; overflow-wrap: anywhere; }
+  .review-page > header > .gq-secondary { margin-top: var(--space-2); }
+  .review-filters { align-items: end; }
+  .review-history { display: grid; border-top: 1px solid var(--border); }
+  .review-history-link {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center; column-gap: var(--space-3); row-gap: var(--space-1);
+    padding: var(--space-3); min-height: var(--action-height); border-bottom: 1px solid var(--border);
+  }
+  .review-history-link:hover { background: var(--surface-secondary); }
+  .review-history-link > p { grid-row: 2; }
+  .review-row-volume { display: flex; align-items: center; gap: var(--space-2); font-variant-numeric: tabular-nums; }
+  .review-row-volume .gq-icon, .review-eyebrow .gq-icon, .review-records .gq-icon { color: var(--accent); }
+  .review-recent-link { display: inline-block; min-height: 1.5rem; font-weight: var(--weight-label); }
+  .review-recent-link:hover { text-decoration: underline; }
+  .review-hero { border-inline-start: 3px solid var(--accent); }
+  .review-detail-header, .review-hero { display: grid; gap: var(--space-2); }
+  .review-eyebrow { display: flex; align-items: center; gap: var(--space-2); font-size: var(--type-small); font-weight: var(--weight-label); }
+  .review-actions { gap: var(--space-2); }
+  .review-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: var(--radius-panel); }
+  .review-metrics > div { min-width: 0; padding: var(--space-3); }
+  .review-metrics dd { font-weight: var(--weight-heading); font-variant-numeric: tabular-nums; font-size: var(--type-card); }
+  .review-records h2 { display: flex; align-items: center; gap: var(--space-2); }
+  .review-records ul { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-6); }
+  .review-exercises { display: grid; gap: var(--space-3); }
+  .review-exercise header { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: var(--space-2); }
+  .review-entry-volume, .review-sets, .review-aggregate { font-variant-numeric: tabular-nums; }
+  .review-sets { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--type-small); }
+  .review-sets th, .review-sets td { padding: var(--space-2) var(--space-1); border-bottom: 1px solid var(--border); text-align: end; }
+  .review-sets th:first-child { text-align: start; }
+  .review-sets thead { color: var(--muted); }
+  .review-aggregate { font-size: var(--type-small); color: var(--secondary); }
+  @variant tablet {
+    .review-filters { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto; }
+    .review-history-link { grid-template-columns: minmax(0, 2fr) minmax(0, 1.25fr) auto; padding-inline: var(--space-4); }
+    .review-history-link > p { grid-row: auto; }
+    .review-metrics { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
+    .review-exercises { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  }
+}

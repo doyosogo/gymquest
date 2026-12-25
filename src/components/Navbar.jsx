@@ -16,8 +16,9 @@ export default function Navbar() {
   return (
     <nav aria-label="Main navigation" className="gq-primary-nav">
       {destinations.map(({ label, compactLabel, path, related, icon }) => {
-        const current = path === pathname || related?.includes(pathname) || (path === '/plans' && pathname.startsWith('/plans/'))
-        const currentValue = pathname === '/history' && current ? 'location' : current ? 'page' : undefined
+        const history = path === '/workout-log' && (pathname === '/history' || pathname.startsWith('/history/'))
+        const current = history || path === pathname || related?.includes(pathname) || (path === '/plans' && pathname.startsWith('/plans/'))
+        const currentValue = history ? 'location' : current ? 'page' : undefined
         return (
           <Link key={path} to={path} aria-current={currentValue} className="gq-destination">
             <Icon as={icon} />
@@ -38,7 +39,7 @@ export function WorkoutNavigation() {
   return (
     <nav aria-label="Workouts" className="gq-section-nav">
       <NavLink to="/workout-log" end>Workout log</NavLink>
-      <NavLink to="/history" end>History</NavLink>
+      <NavLink to="/history">History</NavLink>
     </nav>
   )
 }

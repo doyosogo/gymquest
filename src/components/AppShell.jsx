@@ -25,12 +25,12 @@ export default function AppShell({ children }) {
   const { key, pathname } = useLocation()
   const navigationType = useNavigationType()
   const main = useRef(null)
-  const previousKey = useRef(null)
+  const previousLocation = useRef(null)
   const positions = useRef(new Map())
   const [dataOpen, setDataOpen] = useState(false)
   const ready = view.phase === 'ready'
   const focused = ready && pathname === '/workout-log' && Boolean(view.state.activeSession)
-  const workouts = pathname === '/workout-log' || pathname === '/history'
+  const workouts = pathname === '/workout-log' || pathname === '/history' || pathname.startsWith('/history/')
   const width = !ready ? 'reading' :
     ['/', '/dashboard', '/plans', '/create-workout', '/exercises', '/workout-log'].includes(pathname) || pathname.startsWith('/plans/') ? 'wide' : 'standard'
 
@@ -46,14 +46,19 @@ export default function AppShell({ children }) {
   }, [])
 
   useLayoutEffect(() => {
-    if (previousKey.current !== null && previousKey.current !== key) main.current.focus({ preventScroll: true })
-    previousKey.current = key
-    window.scrollTo(0, navigationType === 'POP' ? positions.current.get(key) ?? 0 : 0)
+    const previous = previousLocation.current
+    const filtering = navigationType === 'REPLACE' && pathname === '/history' && previous?.pathname === pathname
+    if (!filtering) {
+      if (previous && previous.key !== key) main.current.focus({ preventScroll: true })
+      window.scrollTo(0, navigationType === 'POP' ? positions.current.get(key) ?? 0 : 0)
+    }
+    previousLocation.current = { key, pathname }
+    if (filtering) positions.current.set(key, window.scrollY)
     const savedPositions = positions.current
     function remember() { savedPositions.set(key, window.scrollY) }
     window.addEventListener('scroll', remember, { passive: true })
     return () => window.removeEventListener('scroll', remember)
-  }, [key, navigationType])
+  }, [key, navigationType, pathname])
 
   return (
     <div className="gq-shell" data-ready={ready} data-focused-workout={focused}>

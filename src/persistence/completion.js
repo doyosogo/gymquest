@@ -67,13 +67,18 @@ export function prepareCompletion(state, proposal) {
   if (source.startedAt !== undefined) session.startedAt = source.startedAt
   if (!sessionIsValid(session)) return { ok: false, code: 'invalid-completion' }
 
-  const records = new Map(state.progression.personalRecords.map(record => [record.id, record]))
+  const priorRecords = new Map(state.progression.personalRecords.map(record => [record.id, record]))
+  const records = new Map(priorRecords)
+  const changed = new Set()
   for (const [index, entry] of entries.entries()) {
     if (!entry.exercise.exerciseId || metrics[index].maxWeightKg === null) continue
     const id = `pr:${entry.exercise.exerciseId}`
     const previous = records.get(id)
     const record = compareRecord(previous, metrics[index], session.completedAt)
-    if (record !== previous) records.set(id, { ...record, id, exercise: { ...entry.exercise } })
+    if (record !== previous) {
+      records.set(id, { ...record, id, exercise: { ...entry.exercise } })
+      changed.add(id)
+    }
   }
 
   const candidate = {
@@ -87,7 +92,19 @@ export function prepareCompletion(state, proposal) {
     },
   }
   const result = validateState(candidate)
-  return result.ok ? { ok: true, status: 'prepared', state: candidate, session } : result
+  if (!result.ok) return result
+  const recordHighlights = [...changed].flatMap(id => {
+    const prior = priorRecords.get(id)
+    const record = records.get(id)
+    const improvedWeight = record.bestWeightKg > (prior?.bestWeightKg ?? 0)
+    const improvedVolume = record.bestVolumeKg > (prior?.bestVolumeKg ?? 0)
+    if (!improvedWeight && !improvedVolume) return []
+    return [{ id, name: record.exercise.name,
+      ...(improvedWeight ? { weightKg: record.bestWeightKg } : {}),
+      ...(improvedVolume ? { volumeKg: record.bestVolumeKg } : {}),
+    }]
+  })
+  return { ok: true, status: 'prepared', state: candidate, session, recordHighlights }
 }
 
 export function persistCompletion(repository, proposal) {
