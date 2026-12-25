@@ -1,5 +1,6 @@
 import { isAmount, isId, isPositiveCount, observationMetrics, prescriptionIsValid, sessionIsValid } from './model.js'
 import { prepareCompletion } from './completion.js'
+import { changeRest, DEFAULT_REST, startRest } from './restTimer.js'
 import { legacyStreak } from '../utils/questUtils.js'
 
 const fail = code => ({ ok: false, code })
@@ -60,11 +61,20 @@ export function prepareActiveWorkout(state, input, today) {
     return { ...result, state: { ...result.state, progression: legacyStreak(result.state.progression, today) } }
   }
 
+  const rest = active.rest ?? DEFAULT_REST
+  if (action === 'rest') {
+    if (!same(input.base, rest)) return fail('workout-rest-conflict')
+    const next = changeRest(rest, input, today.getTime())
+    if (!next) return fail('invalid-workout-rest')
+    return update(state, { ...active, updatedAt, rest: next })
+  }
+
   const entry = active.entries.find(item => item.id === input.entryId)
   if (!entry) return fail('workout-entry-missing')
   if (action === 'select') return update(state, { ...active, currentEntryId: entry.id, updatedAt })
 
   let changed
+  let nextSession = active
   if (action === 'targets') {
     if (!same(input.base, entry.targets ?? entry.prescription ?? {})) return fail('workout-edit-conflict')
     if (!prescriptionIsValid(input.targets)) return fail('invalid-workout-targets')
@@ -84,9 +94,12 @@ export function prepareActiveWorkout(state, input, today) {
       ? sets.filter(set => set.id !== setId)
       : writeSet(sets, existing, { id: setId, reps: input.reps, load: { kind: 'external', kg: input.weightKg }, loggedAt: updatedAt })
     changed = { ...entry, observation: { kind: 'individual-sets', sets: next } }
+    if (action === 'log' && !existing && rest.autoStart) {
+      nextSession = { ...active, rest: startRest(rest, today.getTime()) }
+    }
   } else return fail('invalid-workout-set')
 
-  return update(state, { ...active, updatedAt, entries: active.entries.map(item => item.id === changed.id ? changed : item) })
+  return update(state, { ...nextSession, updatedAt, entries: active.entries.map(item => item.id === changed.id ? changed : item) })
 }
 
 function writeSet(sets, existing, set) {

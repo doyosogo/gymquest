@@ -32,6 +32,8 @@ export function persistenceMessage(code) {
     'workout-unavailable': 'This workout was completed or discarded. Review the current workout or History.',
     'workout-entry-missing': 'This exercise is no longer available in the current workout.',
     'workout-edit-conflict': 'This set or target changed elsewhere. Your input is still here. Review the saved values before opening a new edit.',
+    'workout-rest-conflict': 'The rest timer changed in another tab. Review the current timer before trying again.',
+    'invalid-workout-rest': 'This timer action is unavailable. Check the current state or enter a duration from 1 to 3,600 seconds.',
     'invalid-workout-targets': 'Use positive whole sets and reps and a non-negative load. Blank targets are allowed.',
     'invalid-workout-set': 'Enter positive whole reps and a finite load of zero or more. Very large values must have a finite total.',
     'empty-workout': 'Log at least one set before completing this workout.',

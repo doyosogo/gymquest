@@ -11,7 +11,7 @@ I built this project to improve my React skills while creating something that I 
 - Create custom workout plans
 - Browse 171 bundled exercises and filter by muscle group and equipment
 - View exercise details and text instructions
-- Start and resume workouts, then log and edit individual sets
+- Start and resume workouts, log individual sets, and use a persistent rest countdown
 - Earn XP for completed workouts
 - Level system with progression tracking
 - Weekly quest system with rewards

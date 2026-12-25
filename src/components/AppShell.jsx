@@ -29,6 +29,7 @@ export default function AppShell({ children }) {
   const positions = useRef(new Map())
   const [dataOpen, setDataOpen] = useState(false)
   const ready = view.phase === 'ready'
+  const focused = ready && pathname === '/workout-log' && Boolean(view.state.activeSession)
   const workouts = pathname === '/workout-log' || pathname === '/history'
   const width = !ready ? 'reading' :
     ['/', '/dashboard', '/plans', '/create-workout', '/exercises', '/workout-log'].includes(pathname) || pathname.startsWith('/plans/') ? 'wide' : 'standard'
@@ -55,7 +56,7 @@ export default function AppShell({ children }) {
   }, [key, navigationType])
 
   return (
-    <div className="gq-shell" data-ready={ready}>
+    <div className="gq-shell" data-ready={ready} data-focused-workout={focused}>
       <a className="gq-skip-link" href="#main-content" onClick={event => {
         event.preventDefault()
         main.current.focus()

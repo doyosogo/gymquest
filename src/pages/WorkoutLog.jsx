@@ -1,6 +1,8 @@
-import { useRef, useState } from 'react'
-import { Check, ChevronLeft, ChevronRight, Play, Plus } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, Play, Plus } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
+import Brand from '../components/Brand.jsx'
+import RestTimer, { RestSettings } from '../components/RestTimer.jsx'
 import ExerciseModal from '../components/ExerciseModal.jsx'
 import Button from '../components/ui/Button.jsx'
 import Dialog from '../components/ui/Dialog.jsx'
@@ -50,7 +52,37 @@ function TargetDialog({ entry, busy, onClose, onSave, children }) {
   </Dialog>
 }
 
+function SetSubmit({ saving, editing, hasSets }) {
+  const bar = useRef(null)
+
+  useEffect(() => {
+    const viewport = window.visualViewport
+    if (!viewport) return
+    const element = bar.current
+    function adjust() {
+      const offset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)
+      element.style.setProperty('--workout-viewport-inset', `${offset}px`)
+    }
+    adjust()
+    viewport.addEventListener('resize', adjust)
+    viewport.addEventListener('scroll', adjust)
+    window.addEventListener('resize', adjust)
+    return () => {
+      viewport.removeEventListener('resize', adjust)
+      viewport.removeEventListener('scroll', adjust)
+      window.removeEventListener('resize', adjust)
+    }
+  }, [])
+
+  return <div ref={bar} className="workout-log-action">
+    <Button type="submit" busy={saving} busyLabel="Saving…" icon={editing ? Check : Plus}>
+      {editing ? 'Save set' : hasSets ? 'Log another set' : 'Log set'}
+    </Button>
+  </div>
+}
+
 function Workspace({ session, saving, run, open, drafts, updateDraft }) {
+  const form = useRef(null)
   const selected = Math.max(0, session.entries.findIndex(entry => entry.id === session.currentEntryId))
   const entry = session.entries[selected]
   if (!entry) return <Feedback tone="warning">No exercises are available in this active session. You can discard it below.</Feedback>
@@ -89,28 +121,29 @@ function Workspace({ session, saving, run, open, drafts, updateDraft }) {
           <div><p className="gq-label"><Icon as={Check} /> Set {index + 1} logged</p>
             <p className="gq-meta">{number.format(set.reps)} reps · {set.load.kind === 'external' ? kg(set.load.kg) : 'Load unavailable'}</p></div>
           <div className="plan-actions">
-            <Button variant="ghost" disabled={saving} label={`Edit set ${index + 1}`} onClick={() => updateDraft(entry.id, {
-              setId: set.id, base: set, reps: String(set.reps), load: inputValue(set.load.kg),
-            })}>Edit</Button>
+            <Button variant="ghost" disabled={saving} label={`Edit set ${index + 1}`} onClick={() => {
+              updateDraft(entry.id, { setId: set.id, base: set, reps: String(set.reps), load: inputValue(set.load.kg) })
+              form.current?.querySelector('input')?.focus()
+            }}>Edit</Button>
             <Button variant="ghost" disabled={saving} label={`Remove set ${index + 1}`} onClick={() => open({
               kind: 'remove', entry, set, number: index + 1,
             })}>Remove</Button>
           </div>
         </li>)}
       </ol>}
-      {supported ? <form className="workout-form" onSubmit={log}>
+      {supported ? <form ref={form} className="workout-form" onSubmit={log}
+        onKeyDown={event => { if (event.key === 'Enter' && event.repeat) event.preventDefault() }}>
         <h3 className="gq-card-title">{draft.base ? 'Edit logged set' : sets.length ? 'Next set' : 'First set'}</h3>
         <SetFields disabled={saving} draft={draft} onChange={value => updateDraft(entry.id, value)} />
         <div className="plan-actions">
-          <Button type="submit" busy={saving} busyLabel="Saving…" icon={draft.base ? Check : Plus}>
-            {draft.base ? 'Save set' : sets.length ? 'Log another set' : 'Log set'}
-          </Button>
+          <SetSubmit saving={saving} editing={Boolean(draft.base)} hasSets={sets.length > 0} />
           {(draft.base || draft.setId) && <Button variant="secondary" onClick={() => updateDraft(entry.id, null)}>
             {draft.base ? 'Cancel edit' : 'Reset entry'}
           </Button>}
         </div>
         <p className="gq-meta">Use 0 kg for no external load. A set counts after you log it.</p>
       </form> : <Feedback tone="info">This movement uses time or distance. Skip it here to avoid recording invented reps.</Feedback>}
+      <RestTimer key={session.id} session={session} saving={saving} run={run} open={open} />
       <div className="plan-actions">
         <Button variant="ghost" onClick={() => open({ kind: 'details', entry })}>More Info</Button>
         {supported && <Button variant="ghost" onClick={() => open({ kind: 'targets', entry })}>Edit targets</Button>}
@@ -145,6 +178,7 @@ export default function WorkoutLog() {
   const routines = selected ? [selected] : view.state.routines
   const [dialog, setDialog] = useState(null)
   const [feedback, setFeedback] = useState(null)
+  const [setNotice, setSetNotice] = useState(null)
   const [completed, setCompleted] = useState(null)
   const [drafts, setDrafts] = useState({})
   const [saving, setSaving] = useState(false)
@@ -168,6 +202,10 @@ export default function WorkoutLog() {
     setFeedback(null)
     const result = await store.activeWorkout(revision, { id: active?.id, ...input })
     if (result.ok) {
+      if (input.action === 'log') {
+        const count = result.state.activeSession.entries.find(entry => entry.id === input.entryId).observation.sets.length
+        setSetNotice({ key: input.setId, message: input.base ? 'Set updated.' : `Set logged. ${count} sets for this exercise.` })
+      }
       if (input.action === 'complete') setCompleted(result.session)
       if (input.action === 'discard') setFeedback({ ok: true, message: 'Workout discarded.' })
       if (input.action === 'complete' || input.action === 'discard' || input.action === 'start') setDrafts({})
@@ -200,12 +238,17 @@ export default function WorkoutLog() {
   return <div className="plan-layout workout-page">
     <header className="plan-header">
       <div>
-        <p className="gq-meta">{active ? 'Active workout' : 'Train'}</p>
+        <p className="gq-meta workout-context">{active && <span className="workout-context-mark"><Brand compact /></span>}
+          {active ? 'Active workout' : 'Train'}</p>
         <h1 className="gq-title">{active?.routineName ?? 'Workout Log'}</h1>
       </div>
+      {active && <Link to="/" className="gq-button workout-leave" data-variant="ghost">
+        <Icon as={ArrowLeft} /> Leave workout
+      </Link>}
       {!active && selected && <Link to="/workout-log" className="gq-button" data-variant="secondary">All routines</Link>}
     </header>
     {!visibleDialog && message}
+    <div className="sr-only" role="status">{setNotice && <span key={setNotice.key}>{setNotice.message}</span>}</div>
     {active ? <>
       {params.get('routine') && params.get('routine') !== active.routineId && (
         <Feedback tone="info">You have an active workout. Finish or discard it before starting another.</Feedback>
@@ -237,6 +280,9 @@ export default function WorkoutLog() {
     {visibleDialog?.kind === 'details' && (
       <ExerciseModal exercise={{ ...visibleDialog.entry.catalog, ...visibleDialog.entry.exercise }} onClose={close} />
     )}
+    {visibleDialog?.kind === 'rest' && <RestSettings base={visibleDialog.base} busy={saving} onClose={close} onSave={run}>
+      {message}
+    </RestSettings>}
     {visibleDialog?.kind === 'targets' && <TargetDialog entry={visibleDialog.entry} busy={saving} onClose={close}
       onSave={input => run({ action: 'targets', entryId: visibleDialog.entry.id, ...input })}>
       {message}

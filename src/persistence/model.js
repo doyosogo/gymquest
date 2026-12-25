@@ -1,3 +1,5 @@
+import { restTimerIsValid } from './restTimer.js'
+
 export const SCHEMA_VERSION = 1
 export const STATE_KEY = 'gymquest:state:v1'
 export const BACKUP_KEY = 'gymquest:legacy-backup:v1'
@@ -142,10 +144,11 @@ export function sessionIsValid(session, active = false) {
     return recordedSets && isInstant(session.startedAt) && isInstant(session.updatedAt) &&
       session.startedAt <= session.updatedAt && session.completedAt === undefined &&
       session.xpEarned === undefined && session.volumeKg === undefined &&
+      (session.rest === undefined || restTimerIsValid(session.rest)) &&
       (session.currentEntryId === undefined || session.entries.some(entry => entry.id === session.currentEntryId))
   }
 
-  if (!isInstant(session.completedAt) ||
+  if (session.rest !== undefined || !isInstant(session.completedAt) ||
       (session.startedAt !== undefined && session.startedAt > session.completedAt) ||
       (session.exercisesCompleted !== undefined && !isCount(session.exercisesCompleted)) ||
       (session.totalExercises !== undefined && !isCount(session.totalExercises)) ||
