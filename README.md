@@ -18,8 +18,8 @@ I built this project to improve my React skills while creating something that I 
 - Streak tracking
 - Personal records tracking
 - Verified workout summaries, searchable training history, and per-session details
-- Progress insights and analytics
-- Charts for XP and training volume
+- Progress analytics with date filters, training consistency and exercise-specific trends
+- Recorded training-volume charts and an all-time personal record explorer
 - Achievement system
 - Responsive modern UI
 

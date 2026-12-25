@@ -467,3 +467,36 @@
     .review-exercises { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
   }
 }
+
+@layer components {
+  .progress-page { min-width: 0; overflow-wrap: anywhere; }
+  .progress-overview-heading { display: flex; align-items: center; gap: var(--space-2); }
+  .progress-overview-heading > .gq-icon { color: var(--accent); }
+  .progress-period { min-width: min(10rem, 100%); }
+  .progress-metrics {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-block: 1px solid var(--border);
+  }
+  .progress-metrics > div { padding: var(--space-3); min-width: 0; }
+  .progress-metrics dd { font-size: var(--type-card); font-weight: var(--weight-heading); font-variant-numeric: tabular-nums; }
+  .progress-chart-grid, .progress-pickers, .progress-records { display: grid; min-width: 0; gap: var(--space-3); }
+  .progress-chart-grid > *, .progress-exercise-chart { min-width: 0; }
+  .progress-plot { height: 10rem; min-width: 0; overflow: clip; }
+  .progress-chart-note { margin-block: var(--space-2); color: var(--secondary); }
+  .progress-values { color: var(--secondary); font-size: var(--type-small); }
+  .progress-values summary { min-height: var(--control-height); padding-block: var(--space-2); cursor: pointer; }
+  .progress-values ul { max-height: 18rem; overflow-y: auto; padding-inline-start: var(--space-4); list-style: disc; }
+  .progress-values li { padding-block: var(--space-1); }
+  .progress-records dl { display: grid; gap: var(--space-2); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .progress-records dd { font-weight: var(--weight-label); font-variant-numeric: tabular-nums; }
+  .progress-records .progress-record-action { justify-self: start; color: var(--accent); }
+  @media (width < 30rem) {
+    .progress-page { gap: var(--space-3); }
+    .progress-metrics > div { padding: var(--space-2); }
+  }
+  #exercise-performance { scroll-margin-top: var(--space-4); }
+  @variant tablet {
+    .progress-chart-grid, .progress-pickers, .progress-records { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .progress-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+}

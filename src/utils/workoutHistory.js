@@ -27,11 +27,16 @@ function normalise(text) {
   return text.trim().toLowerCase().replace(/\s+/g, ' ')
 }
 
-export function filterWorkoutHistory(sessions, { query = '', period = 'all', now = new Date() } = {}) {
-  const days = Object.hasOwn(HISTORY_PERIODS, period) ? HISTORY_PERIODS[period] : 0
+export function localPeriodStart(now, days) {
   const cutoff = new Date(now)
   cutoff.setHours(0, 0, 0, 0)
   cutoff.setDate(cutoff.getDate() - (days - 1))
+  return cutoff
+}
+
+export function filterWorkoutHistory(sessions, { query = '', period = 'all', now = new Date() } = {}) {
+  const days = Object.hasOwn(HISTORY_PERIODS, period) ? HISTORY_PERIODS[period] : 0
+  const cutoff = localPeriodStart(now, days)
   const term = normalise(query)
   return sessions.filter(session => {
     if (!normalise(session.routineName).includes(term)) return false

@@ -30,3 +30,5 @@ Run the retained `node tests/browser/persistence-smoke.mjs` with preview at port
 | [Empty desktop](../screenshots/milestone-07/dashboard-empty-desktop.png) | 1440 × 900 |
 | [Empty mobile](../screenshots/milestone-07/dashboard-empty-mobile.png) | 390 × 844 |
 | [Reward available](../screenshots/milestone-07/dashboard-weekly-goal-complete.png) | 1440 × 900 |
+
+The Progress link opens the [analytics workspace](progress-analytics.md), where period metrics, exercise observations and saved all-time personal records remain distinct. The Dashboard retains its existing last-session chart.

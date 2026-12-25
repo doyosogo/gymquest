@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { progressFixture } from '../fixtures/progressState.js'
 import { dashboardFixture } from '../fixtures/dashboardState.js'
 import { legacyValues } from '../fixtures/legacyStorage.js'
 
@@ -8,10 +9,10 @@ const stateKey = 'gymquest:state:v1'
 const backupKey = 'gymquest:legacy-backup:v1'
 const preview = 'http://127.0.0.1:4177'
 const dev = 'http://127.0.0.1:4178'
-const output = resolve('docs/screenshots/milestone-12')
+const output = resolve('docs/screenshots/milestone-13')
 await mkdir(output, { recursive: true })
-await mkdir(resolve('node_modules/.cache/gymquest-m12'), { recursive: true })
-const downloads = await mkdtemp(resolve('node_modules/.cache/gymquest-m12/downloads-'))
+await mkdir(resolve('node_modules/.cache/gymquest-m13'), { recursive: true })
+const downloads = await mkdtemp(resolve('node_modules/.cache/gymquest-m13/downloads-'))
 
 const { webSocketDebuggerUrl } = await fetch('http://127.0.0.1:9227/json/version').then(result => result.json())
 const socket = new WebSocket(webSocketDebuggerUrl)
@@ -271,7 +272,7 @@ try {
   assert.equal((await fresh.state()).completedSessions.length, 1)
   await fresh.link('History', 'Workout History')
   await fresh.until(includes('612 kg'))
-  await fresh.link('Progress', 'Personal Records')
+  await fresh.link('Progress', 'Progress')
   await fresh.until(includes('25.5 kg'))
   await fresh.link('Dashboard', 'Ready to train.')
   await fresh.until(includes('60 / 100 XP'))
@@ -361,10 +362,10 @@ try {
   await fresh.until('location.pathname === "/welcome" && !document.querySelector("dialog[open]")')
   await fresh.link('Quests', 'Achievements')
   await fresh.link('Plans', 'Plans')
-  await fresh.link('Progress', 'Personal Records')
+  await fresh.link('Progress', 'Progress')
   for (const [path, heading] of [
     ['/dashboard', 'Ready to train.'], ['/create-workout', 'New routine'], ['/workout-log', 'Workout Log'],
-    ['/history', 'Workout History'], ['/records', 'Personal Records'], ['/achievements', 'Achievements'],
+    ['/history', 'Workout History'], ['/records', 'Progress'], ['/achievements', 'Achievements'],
     ['/welcome', 'Turn your workouts into RPG quests.'],
   ]) {
     await fresh.route(path, heading)
@@ -543,7 +544,7 @@ try {
   assert.ok(await populated.js(`document.querySelector('main a[href^="/workout-log?routine="]').getBoundingClientRect().bottom <
     document.querySelector('nav[aria-label="Main navigation"]').getBoundingClientRect().top`))
   for (const [path, heading] of [
-    ['/plans', 'Plans'], ['/history', 'Workout History'], ['/records', 'Personal Records'],
+    ['/plans', 'Plans'], ['/history', 'Workout History'], ['/records', 'Progress'],
   ]) {
     await populated.js(`document.querySelector('main a[href="' + ${JSON.stringify(path)} + '"]').click()`)
     await populated.until(includes(heading))
@@ -1000,6 +1001,9 @@ try {
   await workout.js(`Date.now = window.realNow; document.dispatchEvent(new Event('visibilitychange'))`)
   await workout.route('/history', 'Workout History')
   assert.deepEqual((await workout.state()).activeSession, logged)
+  await workout.route('/records', 'Training overview')
+  assert.deepEqual((await workout.state()).activeSession, logged)
+  assert.deepEqual(await workout.js('window.testWrites'), [])
   await workout.route('/workout-log', 'Exercise 2 of 3')
   assert.deepEqual((await workout.state()).activeSession, logged)
   await workout.js(`[...document.querySelectorAll('main a')].find(link => link.textContent.trim() === 'Leave workout').click()`)
@@ -1052,7 +1056,6 @@ try {
   await workout.until(includes('Partial workout'))
   assert.equal(await workout.js(`document.querySelectorAll('.review-sets tbody tr').length`), 3)
   await resize(workout, 1440, 900)
-  await workout.shot('workout-partial-summary.png')
   await workout.reload('Workout saved')
   assert.deepEqual(await workout.state(), finished)
   assert.equal((await workout.state()).completedSessions.filter(item => item.id === attempt).length, 1)
@@ -1116,7 +1119,6 @@ try {
   assert.deepEqual(full.completedSessions.slice(0, -1), reviewFixture.completedSessions)
   assert.equal(full.progression.xp, reviewFixture.progression.xp + 80)
   assert.equal(await review.js('document.querySelector(".review-records li").innerText.includes("Max load 62.5 kg")'), true)
-  const completionCaptures = { 1440: 'desktop', 390: 'mobile', 320: 'small-mobile' }
   for (const [width, height] of sizes) {
     console.log('COMPLETION', width, height, JSON.stringify(await resize(review, width, height)))
     if (width < 768) {
@@ -1127,7 +1129,6 @@ try {
       assert.ok(frame[0] <= frame[1])
       console.log('COMPLETION METRIC CLEARANCE', width, frame[1] - frame[0])
     }
-    if (completionCaptures[width]) await review.shot(`workout-complete-${completionCaptures[width]}.png`)
   }
   await review.reload('Workout saved')
   await review.until(includes('+80 XP'))
@@ -1141,13 +1142,11 @@ try {
   await review.until(includes('Workout details'))
   for (const [width, height] of sizes) {
     console.log('WORKOUT DETAIL', width, height, JSON.stringify(await resize(review, width, height)))
-    if (width === 1440 || width === 390) await review.shot(`workout-detail-${width === 1440 ? 'desktop' : 'mobile'}.png`)
   }
   await review.link('History', 'Workout History')
   assert.equal(await review.js('document.querySelector(".review-history a").getAttribute("href")'), detailPath)
   for (const [width, height] of sizes) {
     console.log('TRAINING HISTORY', width, height, JSON.stringify(await resize(review, width, height)))
-    if (width === 1440 || width === 390) await review.shot(`history-${width === 1440 ? 'desktop' : 'mobile'}.png`)
   }
   const period = value => review.js(`(() => {
     const select = document.querySelector('#workout-period')
@@ -1161,7 +1160,6 @@ try {
   assert.equal(await review.js('document.activeElement.placeholder'), 'Workout name')
   await period('week')
   await review.until(includes('1 matching workout'))
-  await review.shot('history-filtered.png')
   await review.fill('Workout name', 'unmatched query')
   await review.until(includes('No workouts match your search'))
   await review.click('Clear filters')
@@ -1181,7 +1179,6 @@ try {
   await emptyHistory.command('Emulation.setEmulatedMedia', reduce)
   await emptyHistory.route('/history', 'No completed workouts yet')
   await resize(emptyHistory, 390, 844)
-  await emptyHistory.shot('history-empty.png')
 
   await old.command('Emulation.setEmulatedMedia', reduce)
   const aggregateSession = originalHistory.find(item => item.entries.length > 0)
@@ -1191,7 +1188,6 @@ try {
   assert.equal(await old.js('document.querySelectorAll(".review-sets").length'), 0)
   assert.deepEqual(await old.state(), aggregateBefore)
   await resize(old, 1440, 900)
-  await old.shot('legacy-workout-detail.png')
 
   const uncommon = structuredClone(full)
   uncommon.completedSessions.push({
@@ -1207,6 +1203,123 @@ try {
   assert.ok(!(await limited.js(includes('XP earned'))))
   console.log('LONG WORKOUT REVIEW', JSON.stringify(await resize(limited, 320, 568)))
   console.log('PASS review and history: verified summaries, actual counts, transient PRs, refresh, filters, details, aggregate data and missing sessions')
+
+  const analyticsFixture = progressFixture()
+  const analytics = await tab(await newContext(), preview, { [stateKey]: JSON.stringify(analyticsFixture) })
+  await analytics.command('Emulation.setEmulatedMedia', reduce)
+  await analytics.route('/records', 'Training overview')
+  const setPeriod = (page, days) => filter(page, 'Training period', String(days))
+  const stats = page => page.js(`[...document.querySelectorAll('dl[aria-label="Period statistics"] dd')].map(node => node.textContent)`)
+  const formats = [10, 7, 23825, 9].map(value => new Intl.NumberFormat().format(value))
+  formats[2] += ' kg'
+  assert.deepEqual(await stats(analytics), formats)
+  await analytics.until(includes('Volume unavailable for 1 workout.'))
+  const captures = { 1440: 'desktop', 768: 'tablet', 390: 'mobile', 320: 'small-mobile' }
+  for (const [width, height] of sizes) {
+    await analytics.command('Page.bringToFront')
+    await resize(analytics, width, height)
+    await analytics.reload('Training overview')
+    const measure = await resize(analytics, width, height)
+    await analytics.until(`(() => {
+      const plots = [...document.querySelectorAll('.progress-plot')]
+      return plots.length >= 2 && plots.every(plot => {
+        const plotWidth = plot.getBoundingClientRect().width
+        const svgWidth = plot.querySelector('svg')?.getBoundingClientRect().width
+        return svgWidth > 0 && Math.abs(svgWidth - plotWidth) <= 2
+      })
+    })()`)
+    const plotWidths = await analytics.js(`[...document.querySelectorAll('.progress-plot svg')].map(svg => Math.round(svg.getBoundingClientRect().width))`)
+    console.log('PROGRESS', width, height, JSON.stringify({ ...measure, plotWidths }))
+    if (captures[width]) await analytics.shot(`progress-${captures[width]}.png`)
+  }
+  const firstView = await analytics.js(`[
+    document.querySelector('dl[aria-label="Period statistics"]').getBoundingClientRect().bottom,
+    document.querySelector('.gq-primary-nav').getBoundingClientRect().top,
+  ]`)
+  assert.ok(firstView[0] <= firstView[1])
+  console.log('PROGRESS FIRST VIEW', firstView[1] - firstView[0])
+  await analytics.click('Exercise insights')
+  await analytics.until(`document.activeElement.id === 'exercise-performance' && scrollY > 0`)
+  assert.ok(await analytics.js('document.getElementById("progress-period").getBoundingClientRect().height >= 44'))
+  assert.ok(await analytics.js('document.getElementById("progress-exercise").getBoundingClientRect().height >= 44'))
+  await analytics.js('document.getElementById("progress-period").focus()')
+  assert.equal(await analytics.js('document.activeElement.labels[0].textContent'), 'Training period')
+  await setPeriod(analytics, 7)
+  await analytics.until(includes('9,825 kg'))
+  assert.deepEqual(await stats(analytics), ['5', '3', '9,825 kg', '6'])
+  await resize(analytics, 1440, 900)
+  await analytics.shot('progress-period-filtered.png')
+  await setPeriod(analytics, 90)
+  await analytics.until(includes('25,145 kg'))
+  await setPeriod(analytics, 0)
+  await analytics.until(includes('Up to 13 weeks'))
+  await analytics.fill('Exercise name', 'bench')
+  const options = await analytics.js(`[...document.querySelectorAll('#progress-exercise option')].map(node => [node.textContent, node.value])`)
+  assert.equal(options.length, 2)
+  await filter(analytics, 'Recorded exercise', 'identified:local:barbell-bench-press')
+  assert.deepEqual(await analytics.js(`[...document.querySelectorAll('dl[aria-label="Exercise statistics"] dd')].map(node => node.textContent)`),
+    ['6', '65 kg', '65 kg', '870 kg'])
+  await analytics.js('document.getElementById("exercise-performance").scrollIntoView()')
+  await analytics.shot('exercise-performance-desktop.png')
+  await resize(analytics, 390, 844)
+  await analytics.js('document.getElementById("exercise-performance").scrollIntoView()')
+  await analytics.shot('exercise-performance-mobile.png')
+  await filter(analytics, 'Recorded exercise', options[1][1])
+  await analytics.until(includes('Unresolved historical entry'))
+  await analytics.until(includes('1,320 kg'))
+  await analytics.fill('Exercise name', 'shoulder')
+  assert.equal(await analytics.js('document.querySelector("#progress-exercise option").value'), 'identified:local:dumbbell-shoulder-press')
+  await analytics.fill('Exercise name', 'nonexistent exercise')
+  await analytics.until(includes('No exercises match your search'))
+  await analytics.fill('Record exercise name', 'bench press')
+  await analytics.until(includes('2 matching records'))
+  const records = await analytics.js(`[...document.querySelectorAll('.progress-records li dl')].map(node => [...node.querySelectorAll('dd')].map(value => value.textContent))`)
+  assert.deepEqual(records, [['65 kg', '1,440 kg'], ['55 kg', '1,320 kg']])
+  await setPeriod(analytics, 7)
+  assert.deepEqual(await analytics.js(`[...document.querySelectorAll('.progress-records li dd')].map(node => node.textContent)`), records.flat())
+  await resize(analytics, 1440, 900)
+  await analytics.js('document.getElementById("personal-records").scrollIntoView()')
+  await analytics.shot('personal-records-desktop.png')
+  await resize(analytics, 320, 568)
+  await analytics.js('scrollTo(0, document.body.scrollHeight)')
+  const progressClearance = await analytics.js(`document.querySelector('.gq-primary-nav').getBoundingClientRect().top -
+    [...document.querySelectorAll('.progress-records li')].at(-1).getBoundingClientRect().bottom`)
+  assert.ok(progressClearance >= 16)
+  console.log('PROGRESS NAV CLEARANCE', progressClearance)
+  await analytics.js(`document.querySelector('.progress-record-action').click()`)
+  await analytics.until(`document.getElementById('progress-exercise').value === 'identified:local:barbell-bench-press' && document.activeElement.id === 'exercise-performance'`)
+  assert.deepEqual(await analytics.state(), analyticsFixture)
+  assert.deepEqual(await analytics.js('window.testWrites'), [])
+
+  const emptyProgress = await tab(await newContext())
+  await emptyProgress.command('Emulation.setEmulatedMedia', reduce)
+  await emptyProgress.route('/records', 'No completed training yet')
+  await resize(emptyProgress, 390, 844)
+  await emptyProgress.shot('progress-empty.png')
+  const legacyOnly = { ...analyticsFixture, completedSessions: analyticsFixture.completedSessions.filter(session => session.source === 'legacy') }
+  legacyOnly.completedSessions[1].completedAt = legacyOnly.completedSessions[0].completedAt
+  const legacyProgress = await tab(await newContext(), preview, { [stateKey]: JSON.stringify(legacyOnly) })
+  await legacyProgress.command('Emulation.setEmulatedMedia', reduce)
+  await legacyProgress.route('/records', 'No workouts in this period')
+  await legacyProgress.until(includes('No observations for this exercise in the selected period'))
+  await setPeriod(legacyProgress, 0)
+  await legacyProgress.until(includes('1,320 kg'))
+  assert.deepEqual(await stats(legacyProgress), ['2', '1', '1,320 kg', 'Unavailable'])
+  await resize(legacyProgress, 1440, 900)
+  await legacyProgress.shot('progress-legacy-data.png')
+  assert.deepEqual(await legacyProgress.js('window.testWrites'), [])
+
+  const longProgress = structuredClone(legacyOnly)
+  longProgress.completedSessions[0].entries[0].exercise.name = 'SyntheticLongExercise'.repeat(12)
+  const [legacyLift] = longProgress.completedSessions[0].entries
+  legacyLift.observation.weightKg = 1e14
+  longProgress.completedSessions[0].volumeKg = 3 * 8 * 1e14
+  const longAnalytics = await tab(await newContext(), preview, { [stateKey]: JSON.stringify(longProgress) })
+  await longAnalytics.route('/records', 'Training overview')
+  await setPeriod(longAnalytics, 0)
+  await longAnalytics.until(includes('2.4E15 kg'))
+  console.log('LONG PROGRESS', JSON.stringify(await resize(longAnalytics, 320, 568)))
+  console.log('PASS Progress: local periods, complete and limited volume, exercise identities, all-time records and read-only behaviour')
 
   const showcase = await tab(await newContext(), dev)
   await showcase.route('/tests/fixtures/design/', 'Design system')
