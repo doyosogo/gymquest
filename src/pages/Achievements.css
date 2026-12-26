@@ -1,0 +1,59 @@
+.quests,
+.quests-overview,
+.quests-achievements {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.quests h1 + p { margin-top: var(--space-1); }
+
+.quest-panel {
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.quest-level,
+.quest-streak,
+.quest-achievement {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+}
+
+.quest-metric {
+  font-size: var(--type-section);
+  font-weight: var(--weight-heading);
+  line-height: var(--line-heading);
+}
+.quest-streak .gq-icon { color: var(--muted); }
+.quests-achievements > header { padding-block: var(--space-2); border-bottom: 1px solid var(--border); }
+.quest-collection { display: grid; gap: var(--space-2); }
+.quest-achievement h3,
+.quest-lock {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.quest-achievement h3 { font-weight: var(--weight-label); }
+.quest-achievement[data-unlocked="true"] .quest-lock { color: var(--success); }
+.quest-achievement .gq-progress::-webkit-progress-value { background: var(--muted); }
+.quest-achievement .gq-progress::-moz-progress-bar { background: var(--muted); }
+.quest-lock .gq-icon { inline-size: .875rem; }
+.quest-achievement-progress { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); }
+
+@media (min-width: 48rem) {
+  .quests-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .quest-streak { grid-column: 1 / -1; background: transparent; }
+  .quest-collection { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 80rem) {
+  .quests { gap: var(--space-6); }
+  .quests-overview { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, .85fr); }
+  .quest-streak { grid-column: auto; }
+}

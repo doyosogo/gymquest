@@ -17,7 +17,7 @@ The suggestion uses the last usable routine in saved order, including its exerci
 | Weekly goal | Existing local-week count, three-workout target and idempotent 100 XP reward action |
 | Level and XP | Existing saved XP and level formula, shown in the sidebar or a compact mobile row |
 
-Session volume is descriptive across routines. Historical aggregate sets do not establish individual set events. The dashboard does not infer bodyweight load, session duration, calories, training schedule or planned sets. The weekly week-key and local Sunday count retain the established calendar and DST limitations. Streak behavior stays in the existing progression model.
+Session volume is descriptive across routines. Historical aggregate sets do not establish individual set events. The dashboard does not infer bodyweight load, session duration, calories, training schedule or planned sets. The Dashboard and Quests share the weekly goal card and the local Sunday period. See [Progression](../architecture/progression.md) for calendar and legacy claim semantics.
 
 Run the retained `node tests/browser/persistence-smoke.mjs` with preview at port 4177, Vite dev at 4178 and isolated headless Chrome DevTools at 9227. The populated fixture calls the same routine and completion preparation operations as production, and only runs in the isolated harness. Expected captures are under [Milestone 07 screenshots](../screenshots/milestone-07/). Physical-device, non-Chrome and screen-reader verification are outside this run.
 

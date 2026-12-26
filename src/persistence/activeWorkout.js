@@ -1,7 +1,7 @@
 import { isAmount, isId, isPositiveCount, observationMetrics, prescriptionIsValid, sessionIsValid } from './model.js'
 import { prepareCompletion } from './completion.js'
 import { changeRest, DEFAULT_REST, startRest } from './restTimer.js'
-import { legacyStreak } from '../utils/questUtils.js'
+import { trainingStreakAfterCompletion } from '../utils/questUtils.js'
 
 const fail = code => ({ ok: false, code })
 const unsupportedMovements = new Set(['loaded carry', 'locomotion', 'grip hold', 'isometric squat', 'isometric shoulder flexion'])
@@ -60,7 +60,7 @@ export function prepareActiveWorkout(state, input, today) {
     if (!result.ok) return result
     return {
       ...result, unfinishedExercises: workoutProgress(active).unfinished,
-      state: { ...result.state, progression: legacyStreak(result.state.progression, today) },
+      state: { ...result.state, progression: trainingStreakAfterCompletion(result.state, today) },
     }
   }
 

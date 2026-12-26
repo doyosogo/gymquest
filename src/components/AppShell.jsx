@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Database } from 'lucide-react'
 import { Link, useLocation, useNavigationType } from 'react-router-dom'
 import { usePersistence } from '../persistence/appContext.js'
+import { levelProgress } from '../utils/questUtils.js'
 import Brand from './Brand.jsx'
 import Navbar, { WorkoutNavigation } from './Navbar.jsx'
 import BackupExport from './BackupExport.jsx'
@@ -11,11 +12,12 @@ import Dialog from './ui/Dialog.jsx'
 import Progress from './ui/Progress.jsx'
 
 function SidebarProgress({ xp }) {
+  const level = levelProgress(xp)
   return (
     <section className="gq-sidebar-progress" aria-label="Level progression">
-      <p className="gq-label">Level {Math.floor(xp / 100) + 1}</p>
-      <p className="gq-meta gq-numeric">{xp % 100} / 100 XP</p>
-      <Progress value={xp % 100} label="Progress to next level" />
+      <p className="gq-label">Level {level.level}</p>
+      <p className="gq-meta gq-numeric">{level.current} / {level.target} XP</p>
+      <Progress value={level.current} max={level.target} label="Progress to next level" />
     </section>
   )
 }

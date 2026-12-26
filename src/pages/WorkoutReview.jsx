@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 import Feedback from '../components/ui/Feedback.jsx'
 import Icon from '../components/ui/Icon.jsx'
 import { usePersistence } from '../persistence/appContext.js'
+import { levelProgress } from '../utils/questUtils.js'
 import { observationMetrics } from '../persistence/model.js'
 import { findWorkout, formatWorkoutDate, formatWorkoutNumber, formatWorkoutVolume,
   workoutPath, workoutStats } from '../utils/workoutHistory.js'
@@ -67,6 +68,11 @@ export default function WorkoutReview({ summary = false }) {
     <dl className="review-metrics" aria-label="Session statistics">{metrics.map(([label, value]) =>
       <div key={label}><dt className="gq-meta">{label}</dt><dd>{value}</dd></div>)}
     </dl>
+    {summary && stats.xp !== null && (
+      <p className="gq-meta">Current level {formatWorkoutNumber(levelProgress(view.state.progression.xp).level)} ·{' '}
+        <Link to="/achievements" className="dash-link">View Quests</Link>
+      </p>
+    )}
     <nav aria-label="Workout review" className="plan-actions review-actions">
         {summary ? <>
           <Link to="/" className="gq-button" data-variant="primary">Return to Dashboard <Icon as={ArrowRight} /></Link>

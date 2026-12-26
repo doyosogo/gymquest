@@ -1,7 +1,7 @@
 import { isCount, isId, isObject, isText, routineIsValid } from './model.js'
 import { snapshotExercise } from './migration.js'
 import { prepareCompletion } from './completion.js'
-import { legacyStreak } from '../utils/questUtils.js'
+import { trainingStreakAfterCompletion } from '../utils/questUtils.js'
 
 export function prepareRoutine(state, id, name, exercises) {
   if (state.routines.some(routine => routine.id === id)) return { ok: false, code: 'already-saved' }
@@ -87,6 +87,6 @@ export function prepareAggregateWorkout(state, { id, routineId, logs }, today) {
   if (!prepared.ok) return prepared
   return {
     ...prepared,
-    state: { ...prepared.state, progression: legacyStreak(prepared.state.progression, today) },
+    state: { ...prepared.state, progression: trainingStreakAfterCompletion(prepared.state, today) },
   }
 }

@@ -164,6 +164,6 @@ export function createAppStore({ storage, locks, now = () => new Date() } = {}) 
     changeRoutine: (revision, input) => mutate(revision, state => prepareRoutineChange(state, input)),
     activeWorkout: (revision, input) => mutate(revision, (state, today) => prepareActiveWorkout(state, input, today), true),
     completeWorkout: (revision, input) => mutate(revision, (state, today) => prepareAggregateWorkout(state, input, today)),
-    claimWeekly: (revision, periodId) => mutate(revision, (state, today) => prepareWeeklyClaim(state, periodId, today)),
+    claimWeekly: (revision, periodId) => mutate(revision, (state, today) => prepareWeeklyClaim(state, periodId, today), true),
   }
 }

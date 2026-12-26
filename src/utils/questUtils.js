@@ -1,25 +1,65 @@
-function getWeekKey(today) {
-  const year = today.getFullYear()
-  const firstDay = new Date(year, 0, 1)
-  const days = (today - firstDay) / 86400000
-  return `${year}-W${Math.ceil((days + firstDay.getDay() + 1) / 7)}`
+const dayMilliseconds = 86400000
+
+function localDay(date) {
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0')].join('-')
+}
+
+// UTC here indexes civil dates. No local-midnight elapsed time is used.
+function dayIndex(day) {
+  if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return NaN
+  const date = new Date(`${day}T00:00:00Z`)
+  return Number.isFinite(+date) && date.toISOString().startsWith(day) ? +date / dayMilliseconds : NaN
+}
+
+function addDays(date, count) {
+  const next = new Date(date)
+  next.setDate(next.getDate() + count)
+  return next
+}
+
+function legacyWeekAliases(start) {
+  const aliases = new Set()
+  for (let offset = 0; offset < 7; offset++) {
+    const day = addDays(start, offset)
+    const year = day.getFullYear()
+    const first = new Date(year, 0, 1)
+    const base = dayIndex(localDay(day)) - dayIndex(localDay(first)) + first.getDay() + 1
+    // The old calculation included time of day and timezone-offset drift.
+    for (let week = Math.floor((base - 1) / 7) + 1; week <= Math.ceil((base + 2) / 7); week++) {
+      aliases.add(`${year}-W${week}`)
+    }
+  }
+  return aliases
+}
+
+export function levelProgress(xp) {
+  const current = xp % 100
+  return { level: Math.floor(xp / 100) + 1, current, target: 100, remaining: 100 - current }
 }
 
 export function getWeeklyQuestProgress(state, today = new Date()) {
-  const start = new Date(today)
-  start.setDate(today.getDate() - today.getDay())
+  const start = addDays(today, -today.getDay())
   start.setHours(0, 0, 0, 0)
-  const current = state.completedSessions.filter(session => new Date(session.completedAt) >= start).length
+  const end = addDays(start, 7)
+  const current = state.completedSessions.filter(session => {
+    const completed = new Date(session.completedAt)
+    return completed >= start && completed < end && completed <= today
+  }).length
   const target = 3
-  const periodId = getWeekKey(today)
-  const claimed = state.progression.rewardClaims.some(claim =>
-    claim.questId === 'weekly-training' && claim.periodId === periodId)
+  const periodId = `week:${localDay(start)}`
+  const aliases = legacyWeekAliases(start)
+  const claimed = state.progression.rewardClaims.some(claim => {
+    if (claim.questId !== 'weekly-training') return false
+    if (claim.periodId === periodId) return true
+    if (!claim.claimedAt) return aliases.has(claim.periodId)
+    const claimedAt = new Date(claim.claimedAt)
+    return claimedAt >= start && claimedAt < end
+  })
   return {
-    title: 'Weekly Training Quest',
-    description: 'Complete 3 workouts this week.',
-    periodId, current, target, completed: current >= target, claimed,
-    progressPercent: Math.min((current / target) * 100, 100),
-    rewardXP: 100,
+    title: 'Weekly Training Quest', description: 'Complete 3 workouts this week.',
+    periodId, start, end, current, target, completed: current >= target, claimed,
+    progressPercent: Math.min((current / target) * 100, 100), rewardXP: 100,
   }
 }
 
@@ -45,24 +85,61 @@ export function prepareWeeklyClaim(state, expectedPeriod, today) {
   }
 }
 
-export function legacyStreak(progression, today) {
-  const last = progression.lastWorkoutDay
-  const lastWorkoutDay = [
-    today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0'),
-  ].join('-')
-  const previous = new Date(`${last}T00:00:00`)
-  const midnight = new Date(`${lastWorkoutDay}T00:00:00`)
-  const difference = (midnight - previous) / 86400000
-  const streak = !last || difference > 1 ? 1 : progression.streak + Number(difference === 1)
-  return { ...progression, lastWorkoutDay, streak }
+function trainingDays(state, today) {
+  return new Set(state.completedSessions.flatMap(({ completedAt }) => {
+    const date = new Date(completedAt)
+    return date <= today && Number.isFinite(+date) ? [dayIndex(localDay(date))] : []
+  }))
 }
 
-export function achievementEligibility(state) {
-  const { xp, streak } = state.progression
+function streakRun(days, anchor, savedDay, savedCount) {
+  let count = 0
+  while (days.has(anchor) || anchor === savedDay) {
+    if (anchor === savedDay) return count + Math.max(savedCount, streakRun(days, anchor, NaN, 0))
+    count++
+    anchor--
+  }
+  return count
+}
+
+export function currentTrainingStreak(state, today = new Date()) {
+  const days = trainingDays(state, today)
+  const current = dayIndex(localDay(today))
+  const savedCount = state.progression.streak
+  const stored = dayIndex(state.progression.lastWorkoutDay)
+  const savedDay = stored <= current && savedCount > 0 ? stored : NaN
+  const anchor = days.has(current) || savedDay === current ? current : current - 1
+  return streakRun(days, anchor, savedDay, savedCount)
+}
+
+export function trainingStreakAfterCompletion(state, today) {
+  const progression = state.progression
+  const streak = currentTrainingStreak(state, today)
+  const earned = progression.streakMilestoneReached || progression.streak >= 7 || streak >= 7
+  return {
+    ...progression, lastWorkoutDay: localDay(today), streak,
+    ...(earned ? { streakMilestoneReached: true } : {}),
+  }
+}
+
+export function achievementProgress(state, today = new Date()) {
+  const { xp, streak, streakMilestoneReached } = state.progression
   const count = state.completedSessions.length
   const exercises = state.completedSessions.reduce((sum, session) => sum + (session.exercisesCompleted ?? 0), 0)
+  const days = [...trainingDays(state, today)].sort((a, b) => a - b)
+  let run = 0
+  const reachedSeven = days.some((day, index) => {
+    run = day === days[index - 1] + 1 ? run + 1 : 1
+    return run >= 7
+  })
   return {
-    first: count >= 1, levelFive: Math.floor(xp / 100) + 1 >= 5,
-    streakSeven: streak >= 7, exercisesHundred: exercises >= 100, questsTen: count >= 10,
+    first: [count, 1], levelFive: [levelProgress(xp).level, 5],
+    streakSeven: [streakMilestoneReached || streak >= 7 || reachedSeven ? 7 : currentTrainingStreak(state, today), 7],
+    exercisesHundred: [exercises, 100], questsTen: [count, 10],
   }
+}
+
+export function achievementEligibility(state, today) {
+  return Object.fromEntries(Object.entries(achievementProgress(state, today))
+    .map(([key, [current, target]]) => [key, current >= target]))
 }

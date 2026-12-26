@@ -202,6 +202,7 @@ export function validateState(state) {
   } else {
     if (!isCount(progression.xp)) issues.push('progression.xp')
     if (!isCount(progression.streak)) issues.push('progression.streak')
+    if (progression.streakMilestoneReached !== undefined && typeof progression.streakMilestoneReached !== 'boolean') issues.push('progression.streakMilestoneReached')
     if (progression.lastWorkoutDay !== undefined && !isDay(progression.lastWorkoutDay)) issues.push('progression.lastWorkoutDay')
     if (!uniqueRows(progression.personalRecords, recordIsValid)) issues.push('progression.personalRecords')
     if (!uniqueRows(progression.achievements, achievementIsValid)) issues.push('progression.achievements')

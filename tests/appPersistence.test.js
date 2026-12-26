@@ -197,6 +197,51 @@ describe('application workouts and progression', () => {
     expect(saved(store).progression).toMatchObject({ xp: 280, rewardClaims: [{ xpAwarded: 100 }] })
   })
 
+  it('verifies an uncertain reward acknowledgement and rejects a competing stale claim under the same lock', async () => {
+    const { store, storage } = await withRoutine()
+    await complete(store, 'session:1')
+    await complete(store, 'session:2')
+    await complete(store, 'session:3')
+    let tail = Promise.resolve()
+    const lockNames = []
+    const locks = { request(name, options, action) {
+      lockNames.push([name, options.mode])
+      const current = tail.then(action)
+      tail = current.catch(() => {})
+      return current
+    } }
+    const first = createAppStore({ storage, now, locks })
+    const other = createAppStore({ storage, now, locks })
+    await Promise.all([first.start(), other.start()])
+    const revision = active(first).revision
+    const period = getWeeklyQuestProgress(saved(first), now()).periodId
+    const get = storage.getItem
+    const set = storage.setItem
+    let failReadBack = false
+    const read = vi.spyOn(storage, 'getItem').mockImplementation(key => {
+      if (key === STATE_KEY && failReadBack) {
+        failReadBack = false
+        throw new Error('Synthetic acknowledgement failure')
+      }
+      return get(key)
+    })
+    const write = vi.spyOn(storage, 'setItem').mockImplementation((key, value) => {
+      set(key, value)
+      failReadBack = true
+    })
+    const [winner, loser] = await Promise.all([
+      first.claimWeekly(revision, period), other.claimWeekly(revision, period),
+    ])
+    expect(winner.ok).toBe(true)
+    expect(loser.code).toBe('state-changed')
+    expect((await other.claimWeekly(active(other).revision, period)).code).toBe('already-claimed')
+    expect(saved(other).progression).toMatchObject({ xp: 280, rewardClaims: [{ xpAwarded: 100 }] })
+    expect(write).toHaveBeenCalledTimes(1)
+    expect(new Set(lockNames.map(call => JSON.stringify(call))).size).toBe(1)
+    read.mockRestore()
+    write.mockRestore()
+  })
+
   it('rejects partial numeric rows without changing prior state', async () => {
     const { store } = await withRoutine()
     expect((await complete(store, 'session:bad', { ...log, weight: '' })).code).toBe('invalid-log')

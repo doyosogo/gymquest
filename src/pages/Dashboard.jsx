@@ -1,15 +1,12 @@
-import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, ChartNoAxesColumnIncreasing, Dumbbell, History, Layers, Play, Target, Trophy, Weight } from 'lucide-react'
+import { ArrowRight, ChartNoAxesColumnIncreasing, Dumbbell, History, Layers, Play, Trophy, Weight } from 'lucide-react'
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis } from 'recharts'
-import Button from '../components/ui/Button.jsx'
-import Feedback from '../components/ui/Feedback.jsx'
+import WeeklyTrainingGoal from '../components/WeeklyTrainingGoal.jsx'
 import Icon from '../components/ui/Icon.jsx'
-import Progress from '../components/ui/Progress.jsx'
-import { usePersistence, persistenceMessage } from '../persistence/appContext.js'
+import { usePersistence } from '../persistence/appContext.js'
 import { workoutProgress } from '../persistence/activeWorkout.js'
 import { getDashboardData } from '../utils/insightUtils.js'
-import { getWeeklyQuestProgress } from '../utils/questUtils.js'
+import { levelProgress } from '../utils/questUtils.js'
 import { workoutPath } from '../utils/workoutHistory.js'
 import ridge from '../assets/dashboard-ridge.svg'
 
@@ -53,28 +50,6 @@ function TrainingAction({ routine, active }) {
           <div className="dash-actions"><Link to="/create-workout" className="gq-button" data-variant="primary">Create routine <Icon as={ArrowRight} /></Link></div>
         </>
       )}
-    </section>
-  )
-}
-
-function WeeklyGoal({ goal, onClaim, claiming, feedback }) {
-  const remaining = Math.max(0, goal.target - goal.current)
-  return (
-    <section className="dash-panel dash-goal" aria-labelledby="weekly-heading">
-      <div className="dash-heading">
-        <h2 id="weekly-heading"><Icon as={Target} /> Weekly goal</h2>
-        <strong className="gq-numeric">{goal.current} / {goal.target}</strong>
-      </div>
-      <Progress value={goal.current} max={goal.target} label="Weekly training goal" />
-      <div className="dash-goal-footer">
-        <p className="gq-meta">{goal.claimed ? 'Reward claimed' : goal.completed
-          ? `Goal reached · +${goal.rewardXP} XP available`
-          : `${plural(remaining, 'workout')} to go · +${goal.rewardXP} XP reward`}</p>
-        {goal.completed && !goal.claimed && (
-          <Button variant="secondary" busy={claiming} busyLabel="Saving…" onClick={onClaim}>Claim Reward</Button>
-        )}
-      </div>
-      {feedback && <Feedback tone={feedback.ok ? 'success' : 'error'}>{feedback.text}</Feedback>}
     </section>
   )
 }
@@ -164,25 +139,9 @@ function RecordHighlights({ records }) {
 }
 
 export default function Dashboard() {
-  const { view, store } = usePersistence()
+  const { view } = usePersistence()
   const data = getDashboardData(view.state)
-  const goal = getWeeklyQuestProgress(view.state)
-  const xp = view.state.progression.xp
-  const pending = useRef(false)
-  const [claiming, setClaiming] = useState(false)
-  const [feedback, setFeedback] = useState(null)
-
-  async function claimReward() {
-    if (pending.current) return
-    pending.current = true
-    setClaiming(true)
-    const result = await store.claimWeekly(view.revision, goal.periodId)
-    setFeedback(result.ok
-      ? { ok: true, text: `Weekly quest reward claimed! +${result.claim.xpAwarded} XP` }
-      : { ok: false, text: persistenceMessage(result.code) })
-    pending.current = false
-    setClaiming(false)
-  }
+  const level = levelProgress(view.state.progression.xp)
 
   return (
     <div className="dash-overview">
@@ -198,7 +157,7 @@ export default function Dashboard() {
       <div className="dash-training">
         <TrainingAction routine={data.routine} active={view.state.activeSession} />
         <div className="dash-summary">
-          <WeeklyGoal goal={goal} onClaim={claimReward} claiming={claiming} feedback={feedback} />
+          <WeeklyTrainingGoal className="dash-panel" />
           <dl className="dash-metrics" aria-label="All-time training metrics">
             <div><dt><Icon as={Dumbbell} /> Workouts</dt><dd>{number.format(data.workoutCount)}</dd></div>
             <div><dt><Icon as={Weight} /> Recorded volume</dt><dd>{data.totalVolume === null ? (data.workoutCount ? 'Unavailable' : '—') : kg(data.totalVolume)}</dd></div>
@@ -214,8 +173,8 @@ export default function Dashboard() {
         <RecordHighlights records={data.records} />
       </div>
       <section className="dash-mobile-level wide:hidden" aria-label="Training level">
-        <Icon as={Layers} /><strong>Level {Math.floor(xp / 100) + 1}</strong>
-        <span className="gq-meta gq-numeric">{xp % 100} / 100 XP</span>
+        <Icon as={Layers} /><strong>Level {level.level}</strong>
+        <span className="gq-meta gq-numeric">{level.current} / {level.target} XP</span>
         <Link to="/achievements" className="dash-link">Quests <Icon as={ArrowRight} /></Link>
       </section>
     </div>
