@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight, ChartNoAxesColumnIncreasing, Dumbbell, History, Layers, Play, Trophy, Weight } from 'lucide-react'
-import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis } from 'recharts'
+import { lazy, Suspense, useMemo } from 'react'
 import WeeklyTrainingGoal from '../components/WeeklyTrainingGoal.jsx'
 import Icon from '../components/ui/Icon.jsx'
 import { usePersistence } from '../persistence/appContext.js'
@@ -9,6 +9,8 @@ import { getDashboardData } from '../utils/insightUtils.js'
 import { levelProgress } from '../utils/questUtils.js'
 import { workoutPath } from '../utils/workoutHistory.js'
 import ridge from '../assets/dashboard-ridge.svg'
+
+const DashboardVolumeChart = lazy(() => import('../components/DashboardVolumeChart.jsx'))
 
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 })
 const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
@@ -78,14 +80,9 @@ function SessionProgress({ sessions }) {
         </div>
       ) : (
         <div className="dash-chart" aria-hidden="true">
-          <ResponsiveContainer>
-            <BarChart data={sessions} accessibilityLayer={false} margin={{ left: 0, right: 4, top: 8, bottom: 0 }}>
-              <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted)', fontSize: 11 }} />
-              <YAxis width={48} axisLine={false} tickLine={false} tick={{ fill: 'var(--muted)', fontSize: 11 }}
-                tickFormatter={value => new Intl.NumberFormat(undefined, { notation: 'compact' }).format(value)} />
-              <Bar dataKey="volume" fill="var(--accent)" radius={[4, 4, 0, 0]} minPointSize={0} isAnimationActive={false} />
-            </BarChart>
-          </ResponsiveContainer>
+          <Suspense fallback={<p className="gq-meta">Loading session chart…</p>}>
+            <DashboardVolumeChart sessions={sessions} />
+          </Suspense>
         </div>
       )}
       {sessions.length > 1 && known.length > 0 && (
@@ -140,7 +137,7 @@ function RecordHighlights({ records }) {
 
 export default function Dashboard() {
   const { view } = usePersistence()
-  const data = getDashboardData(view.state)
+  const data = useMemo(() => getDashboardData(view.state), [view.state])
   const level = levelProgress(view.state.progression.xp)
 
   return (

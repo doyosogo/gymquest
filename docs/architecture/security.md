@@ -52,3 +52,7 @@ The full and production-classified scans returned zero entries for the resolved 
 Credential-free and synthetic-sentinel builds were checked for the former environment variable name, endpoint, headers, image URL query and sentinel. The final asset names matched across the two build configurations. The Chrome regression harness runs against loopback, uses the actual bundled catalog and monitors page HTTP(S) traffic while blocking the former provider. It exercises stored provider instructions and a synthetic credential-bearing media URL. This does not inspect prior bundles or verify a deployed origin. No real credential or user browser profile was used.
 
 Before a public release, review any prior credential exposure with the owner, rerun advisory checks on the release lockfile, validate deployed asset contents and verify hosting headers and direct-route fallback. Review the public suitability and provenance of the original documentation screenshots and the concept PNGs under `docs/design-references/`. The new captures use synthetic training data.
+
+## Milestone 15 review
+
+Vite was updated to 8.1.7 for the development server advisory. Recharts retains its implementation and resolves es-toolkit to the patched 1.53.1 version. Tailwind's Vite plugin is a development dependency. Both npm audit modes returned zero on the reviewed lockfile. See [Release readiness](../qa/release-readiness.md) for methodology and remaining exposure limits.

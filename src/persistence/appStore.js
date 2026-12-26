@@ -81,7 +81,7 @@ export function createAppStore({ storage, locks, now = () => new Date() } = {}) 
     })
   }
 
-  function mutate(revision, prepare, verifyUncertain = false) {
+  function mutate(revision, prepare, { verifyUncertain = false, reconcileStale } = {}) {
     return exclusive(() => {
       const current = repository.read()
       if (!current.ok || current.status !== 'saved') {
@@ -89,8 +89,9 @@ export function createAppStore({ storage, locks, now = () => new Date() } = {}) 
         return current.ok ? fail('state-missing') : current
       }
       if (current.revision !== revision) {
-        showSaved(current, 'tab-conflict')
-        return fail('state-changed')
+        const resolved = reconcileStale?.(current.state, now())
+        showSaved(current, resolved ? null : 'tab-conflict')
+        return resolved ?? fail('state-changed')
       }
       const result = prepare(current.state, now())
       if (!result.ok) return result
@@ -162,8 +163,14 @@ export function createAppStore({ storage, locks, now = () => new Date() } = {}) 
     exportBackup,
     saveRoutine: (revision, input) => mutate(revision, state => prepareRoutine(state, input.id, input.name, input.exercises)),
     changeRoutine: (revision, input) => mutate(revision, state => prepareRoutineChange(state, input)),
-    activeWorkout: (revision, input) => mutate(revision, (state, today) => prepareActiveWorkout(state, input, today), true),
+    activeWorkout: (revision, input) => mutate(revision, (state, today) => prepareActiveWorkout(state, input, today), { verifyUncertain: true }),
     completeWorkout: (revision, input) => mutate(revision, (state, today) => prepareAggregateWorkout(state, input, today)),
-    claimWeekly: (revision, periodId) => mutate(revision, (state, today) => prepareWeeklyClaim(state, periodId, today), true),
+    claimWeekly: (revision, periodId) => mutate(revision, (state, today) => prepareWeeklyClaim(state, periodId, today), {
+      verifyUncertain: true,
+      reconcileStale(state, today) {
+        const result = prepareWeeklyClaim(state, periodId, today)
+        return result.code === 'already-claimed' ? result : null
+      },
+    }),
   }
 }

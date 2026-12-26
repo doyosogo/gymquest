@@ -118,6 +118,19 @@ function Workspace({ session, saving, run, open, drafts, updateDraft }) {
           {targets.reps !== undefined && ` · ${number.format(targets.reps)} target reps`}
           {targets.weightKg !== undefined && ` · ${kg(targets.weightKg)} target load`}</p>
       </div>
+      {supported ? <form ref={form} className="workout-form" onSubmit={log}
+        onKeyDown={event => { if (event.key === 'Enter' && event.repeat) event.preventDefault() }}>
+        <h3 className="gq-card-title">{draft.base ? 'Edit logged set' : sets.length ? 'Next set' : 'First set'}</h3>
+        <SetFields disabled={saving} draft={draft} onChange={value => updateDraft(entry.id, value)} />
+        <div className="plan-actions">
+          <SetSubmit saving={saving} editing={Boolean(draft.base)} hasSets={sets.length > 0} />
+          {(draft.base || draft.setId) && <Button variant="secondary" onClick={() => updateDraft(entry.id, null)}>
+            {draft.base ? 'Cancel edit' : 'Reset entry'}
+          </Button>}
+        </div>
+        <p className="gq-meta">Use 0 kg for no external load. A set counts after you log it.</p>
+      </form> : <Feedback tone="info">This movement uses time or distance. Skip it here to avoid recording invented reps.</Feedback>}
+      <RestTimer key={session.id} session={session} saving={saving} run={run} open={open} />
       {sets.length > 0 && <ol className="workout-sets" aria-label="Logged sets">
         {sets.map((set, index) => <li key={set.id}>
           <div><p className="gq-label"><Icon as={Check} /> Set {index + 1} logged</p>
@@ -133,19 +146,6 @@ function Workspace({ session, saving, run, open, drafts, updateDraft }) {
           </div>
         </li>)}
       </ol>}
-      {supported ? <form ref={form} className="workout-form" onSubmit={log}
-        onKeyDown={event => { if (event.key === 'Enter' && event.repeat) event.preventDefault() }}>
-        <h3 className="gq-card-title">{draft.base ? 'Edit logged set' : sets.length ? 'Next set' : 'First set'}</h3>
-        <SetFields disabled={saving} draft={draft} onChange={value => updateDraft(entry.id, value)} />
-        <div className="plan-actions">
-          <SetSubmit saving={saving} editing={Boolean(draft.base)} hasSets={sets.length > 0} />
-          {(draft.base || draft.setId) && <Button variant="secondary" onClick={() => updateDraft(entry.id, null)}>
-            {draft.base ? 'Cancel edit' : 'Reset entry'}
-          </Button>}
-        </div>
-        <p className="gq-meta">Use 0 kg for no external load. A set counts after you log it.</p>
-      </form> : <Feedback tone="info">This movement uses time or distance. Skip it here to avoid recording invented reps.</Feedback>}
-      <RestTimer key={session.id} session={session} saving={saving} run={run} open={open} />
       <div className="plan-actions">
         <Button variant="ghost" onClick={() => open({ kind: 'details', entry })}>More Info</Button>
         {supported && <Button variant="ghost" onClick={() => open({ kind: 'targets', entry })}>Edit targets</Button>}

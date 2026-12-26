@@ -24,7 +24,6 @@ I built this project to improve my React skills while creating something that I 
 - React
 - React Router
 - Tailwind CSS
-- Framer Motion
 - Recharts
 
 ### Exercise catalog
@@ -107,3 +106,7 @@ npm run dev
 João Victor
 
 Built as a personal portfolio project to improve React development skills and create a fitness application that combines workout tracking with RPG-style progression systems.
+
+## Verification
+
+Use Node.js 24, then run `npm ci`, `npm run lint`, `npm run test:run` and `npm run build`. GitHub Actions runs these checks on pushes and pull requests. See [release readiness](docs/qa/release-readiness.md) for the local Chrome harness, build measurements, security findings and browser limitations.

@@ -26,7 +26,7 @@ export default function WeeklyTrainingGoal({ className }) {
   const [feedback, setFeedback] = useState(null)
   const heading = useRef(null)
   useEffect(() => {
-    if (feedback?.ok && feedback.periodId === goal.periodId) heading.current.focus({ preventScroll: true })
+    if ((feedback?.ok || feedback?.code === 'already-claimed') && feedback.periodId === goal.periodId) heading.current.focus({ preventScroll: true })
   }, [feedback, goal.periodId])
 
   async function claimReward() {
@@ -36,11 +36,12 @@ export default function WeeklyTrainingGoal({ className }) {
     const result = await store.claimWeekly(view.revision, goal.periodId)
     setFeedback(result.ok
       ? { ok: true, periodId: goal.periodId, text: `Weekly quest reward claimed! +${result.claim.xpAwarded} XP` }
-      : { ok: false, periodId: goal.periodId, text: persistenceMessage(result.code) })
+      : { ok: false, code: result.code, periodId: goal.periodId, text: persistenceMessage(result.code) })
     pending.current = false
     setClaiming(false)
   }
 
+  const claimedElsewhere = goal.claimed && feedback?.periodId === goal.periodId && feedback.code === 'already-claimed'
   const remaining = Math.max(0, goal.target - goal.current)
   return (
     <section className={`dash-goal ${className}`} aria-labelledby="weekly-heading">
@@ -51,14 +52,14 @@ export default function WeeklyTrainingGoal({ className }) {
       <p className="gq-meta">{formatPeriod(goal.start, goal.end)}</p>
       <Progress value={goal.current} max={goal.target} label="Weekly training goal" />
       <div className="dash-goal-footer">
-        <p className="gq-meta">{goal.claimed ? 'Reward claimed' : goal.completed
+        <p className="gq-meta" role="status">{goal.claimed ? (claimedElsewhere ? 'Reward already claimed in another tab' : 'Reward claimed') : goal.completed
           ? `Goal reached · +${goal.rewardXP} XP available`
           : `${plural(remaining, 'workout')} to go · +${goal.rewardXP} XP reward`}</p>
         {goal.completed && !goal.claimed && (
           <Button variant="secondary" busy={claiming} busyLabel="Saving…" onClick={claimReward}>Claim Reward</Button>
         )}
       </div>
-      {feedback && feedback.periodId === goal.periodId && <Feedback tone={feedback.ok ? 'success' : 'error'}>{feedback.text}</Feedback>}
+      {feedback && feedback.periodId === goal.periodId && (feedback.ok || !goal.claimed) && <Feedback tone={feedback.ok ? 'success' : 'error'}>{feedback.text}</Feedback>}
     </section>
   )
 }

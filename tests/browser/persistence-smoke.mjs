@@ -9,10 +9,10 @@ const stateKey = 'gymquest:state:v1'
 const backupKey = 'gymquest:legacy-backup:v1'
 const preview = 'http://127.0.0.1:4177'
 const dev = 'http://127.0.0.1:4178'
-const output = resolve('docs/screenshots/milestone-14')
+const output = resolve('docs/screenshots/milestone-15')
 await mkdir(output, { recursive: true })
-await mkdir(resolve('node_modules/.cache/gymquest-m14'), { recursive: true })
-const downloads = await mkdtemp(resolve('node_modules/.cache/gymquest-m14/downloads-'))
+await mkdir(resolve('node_modules/.cache/gymquest-m15'), { recursive: true })
+const downloads = await mkdtemp(resolve('node_modules/.cache/gymquest-m15/downloads-'))
 
 const { webSocketDebuggerUrl } = await fetch('http://127.0.0.1:9227/json/version').then(result => result.json())
 const socket = new WebSocket(webSocketDebuggerUrl)
@@ -229,6 +229,32 @@ async function finish(page, twice = false) {
 }
 
 try {
+  const release = await tab(await newContext())
+  await release.route('/', 'Build your first routine')
+  const scriptAssets = page => page.js(`performance.getEntriesByType('resource')
+    .map(entry => new URL(entry.name).pathname)
+    .filter(path => path.startsWith('/assets/') && path.endsWith('.js'))`)
+  const emptyAssets = await scriptAssets(release)
+  assert.ok(emptyAssets.length > 0)
+  assert.ok(emptyAssets.every(path => !/DashboardVolumeChart|BarChart|ExerciseDiscovery|PersonalRecords/.test(path)))
+  await release.command('Network.emulateNetworkConditions', {
+    offline: false, latency: 750, downloadThroughput: 1250000, uploadThroughput: 1250000,
+  })
+  await release.js(`[...document.querySelectorAll('nav a')].find(link => link.innerText === 'Progress').click()`)
+  await release.until(includes('Loading this page…'))
+  await release.until(includes('Training overview'))
+  await release.command('Network.emulateNetworkConditions', {
+    offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1,
+  })
+  assert.ok((await scriptAssets(release)).some(path => /PersonalRecords/.test(path)))
+  await release.reload('Training overview')
+  await release.js('history.back()')
+  await release.until(includes('Build your first routine'))
+  await release.js('history.forward()')
+  await release.until(includes('Training overview'))
+  console.log('ASSETS empty Dashboard', JSON.stringify(emptyAssets))
+  console.log('PASS lazy production routes: loading feedback, refresh and history traversal')
+
   const freshContext = await newContext()
   const fresh = await tab(freshContext)
   await fresh.route('/', 'Build your first routine')
@@ -375,7 +401,7 @@ try {
   for (const [path, heading] of [
     ['/dashboard', 'Ready to train.'], ['/create-workout', 'New routine'], ['/workout-log', 'Workout Log'],
     ['/history', 'Workout History'], ['/records', 'Progress'], ['/achievements', 'Quests'],
-    ['/welcome', 'Turn your workouts into RPG quests.'],
+    ['/welcome', 'Plan your training. Track your progress.'],
   ]) {
     await fresh.route(path, heading)
     await resize(fresh, 320, 568)
@@ -536,6 +562,14 @@ try {
   await populated.command('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
   await populated.route('/dashboard', 'Upper Body A')
   await populated.until('Boolean(document.querySelector(".recharts-surface"))')
+  const dashboardAssets = await scriptAssets(populated)
+  assert.ok(dashboardAssets.some(path => /DashboardVolumeChart/.test(path)))
+  assert.ok(dashboardAssets.every(path => !/ExerciseDiscovery|PersonalRecords/.test(path)))
+  console.log('ASSETS populated Dashboard', JSON.stringify(dashboardAssets))
+  await resize(populated, 1440, 900)
+  await populated.shot('dashboard-desktop.png')
+  await resize(populated, 390, 844)
+  await populated.shot('dashboard-mobile.png')
   assert.deepEqual(await populated.state(), fixture)
   for (const [width, height] of sizes) {
     await populated.command('Page.bringToFront')
@@ -611,8 +645,12 @@ try {
   assert.deepEqual(upper.entries[1].prescription, { weightKg: 0 })
   assert.equal(upper.entries[2].prescription, undefined)
   await planning.route('/', 'Upper Body A')
+  await planning.route('/plans', 'Upper Body A')
+  await resize(planning, 1440, 900)
+  await planning.shot('plans-desktop.png')
   const editUpper = '/plans/' + encodeURIComponent(upper.id) + '/edit'
   await planning.route(editUpper, 'Edit routine')
+  await planning.shot('routine-editor-desktop.png')
   assert.equal(await planning.js('document.querySelector("nav a[aria-current=page]").textContent.trim()'), 'Plans')
   const unloadBlocked = `(() => {
     const event = new Event('beforeunload', { cancelable: true })
@@ -764,6 +802,8 @@ try {
   await library.js('history.forward()')
   await library.until('location.pathname === "/exercises"')
   await library.route('/exercises', 'Exercise Library')
+  await resize(library, 1440, 900)
+  await library.shot('exercise-library-desktop.png')
   const search = async (page, terms) => {
     await page.fill('Search exercise', terms)
     await page.click('Search')
@@ -892,6 +932,12 @@ try {
       console.log('FOCUSED FIRST VIEW', width, JSON.stringify(firstView))
     }
   }
+  for (const [width, height, name] of [
+    [1440, 900, 'desktop'], [390, 844, 'mobile'], [320, 568, 'small-mobile'],
+  ]) {
+    await resize(workout, width, height)
+    await workout.shot(`active-workout-${name}.png`)
+  }
   assert.ok(await workout.js('document.querySelector("input[placeholder=Reps]").getBoundingClientRect().height >= 44'))
   assert.equal(await workout.js(`document.querySelector('input[placeholder="Reps"]').labels[0].textContent`), 'Reps')
   await resize(workout, 320, 380)
@@ -925,6 +971,8 @@ try {
   assert.equal((await workout.state()).activeSession.rest.durationSeconds, 90)
   await resize(workout, 390, 844)
   await workout.js(`window.testFailKey = '${stateKey}'`)
+  await workout.js('document.querySelector(".workout-rest").scrollIntoView({ block: "center" })')
+  await workout.shot('rest-timer-mobile.png')
   const running = (await workout.state()).activeSession.rest
   await workout.click('Pause rest')
   await workout.until(includes('GymQuest could not save the change'))
@@ -976,6 +1024,9 @@ try {
   await workout.until(includes('8 reps · 62.5 kg'))
   await logSet(workout, '6', '0', 'Log another set')
   await workout.until(includes('Set 3 logged'))
+  await workout.js('window.scrollTo(0, 0)')
+  assert.ok(await workout.js(`document.querySelector('input[placeholder="Reps"]').getBoundingClientRect().bottom <
+    document.querySelector('.workout-log-action').getBoundingClientRect().top`))
   await workout.click('Remove set 3')
   await workout.until(includes('Remove set 3?'))
   await workout.click('Remove logged set')
@@ -1139,6 +1190,8 @@ try {
       console.log('COMPLETION METRIC CLEARANCE', width, frame[1] - frame[0])
     }
   }
+  await resize(review, 1440, 900)
+  await review.shot('workout-complete-desktop.png')
   await review.reload('Workout saved')
   await review.until(includes('+80 XP'))
   assert.deepEqual(await review.state(), full)
@@ -1164,6 +1217,7 @@ try {
   })()`)
   await resize(review, 1440, 900)
   await review.js(`document.querySelector('input[placeholder="Workout name"]').focus()`)
+  await review.shot('history-desktop.png')
   await review.fill('Workout name', 'lower')
   await review.until(includes('3 matching workouts'))
   assert.equal(await review.js('document.activeElement.placeholder'), 'Workout name')
@@ -1238,6 +1292,7 @@ try {
     })()`)
     const plotWidths = await analytics.js(`[...document.querySelectorAll('.progress-plot svg')].map(svg => Math.round(svg.getBoundingClientRect().width))`)
     console.log('PROGRESS', width, height, JSON.stringify({ ...measure, plotWidths }))
+    if (width === 1440 || width === 390) await analytics.shot(width === 1440 ? 'progress-desktop.png' : 'progress-mobile.png')
   }
   const firstView = await analytics.js(`[
     document.querySelector('dl[aria-label="Period statistics"]').getBoundingClientRect().bottom,
@@ -1327,12 +1382,12 @@ try {
   const quests = await tab(questContext, preview, { [stateKey]: JSON.stringify(questState) })
   await quests.command('Emulation.setEmulatedMedia', reduce)
   await quests.route('/achievements', '1 workout to go')
-  const captureQuest = { 1440: 'desktop', 768: 'tablet', 390: 'mobile', 320: 'small-mobile' }
+  await resize(quests, 1440, 900)
+  await quests.shot('quests-desktop.png')
   for (const [width, height] of sizes) {
     const bounds = await resize(quests, width, height)
     const panelWidth = await quests.js('Math.round(document.querySelector(".quests").getBoundingClientRect().width)')
     console.log('QUESTS', width, height, JSON.stringify({ ...bounds, panelWidth }))
-    if (captureQuest[width]) await quests.shot(`quests-${captureQuest[width]}.png`)
   }
   await quests.js('scrollTo(0, document.body.scrollHeight)')
   const questClearance = await quests.js(`document.querySelector('.gq-primary-nav').getBoundingClientRect().top -
@@ -1343,16 +1398,13 @@ try {
   assert.deepEqual(await quests.state(), questState)
   await quests.js('document.getElementById("achievement-title").scrollIntoView()')
   await resize(quests, 390, 844)
-  await quests.shot('achievements-mobile.png')
   await resize(quests, 1440, 900)
   await quests.js('document.getElementById("achievement-title").scrollIntoView()')
-  await quests.shot('achievements-desktop.png')
   const levelText = await quests.js('document.querySelector(".quest-level strong").textContent')
   assert.equal(await quests.js('document.querySelector(".gq-sidebar-progress .gq-label").textContent'), levelText)
   const newcomer = await tab(await newContext())
   await newcomer.route('/achievements', '0 / 5 unlocked')
   await resize(newcomer, 390, 844)
-  await newcomer.shot('quests-new-user.png')
 
   await quests.route('/workout-log?routine=upper', 'Upper Body A')
   await startWorkout(quests)
@@ -1369,7 +1421,6 @@ try {
   await quests.until(includes('Workout saved'))
   await quests.route('/achievements', 'Goal reached')
   await resize(quests, 390, 844)
-  await quests.shot('weekly-goal-complete.png')
   const competitor = await tab(questContext)
   await competitor.route('/dashboard', 'Goal reached')
   const preClaim = await quests.state()
@@ -1393,16 +1444,14 @@ try {
   await quests.js('window.releaseQuestLock()')
   console.log('QUEST CLAIM TARGET', claimHeight)
   await quests.until(includes('Reward claimed'))
-  await competitor.until(includes('Reward claimed'))
-  await competitor.until(includes('Saved data changed'))
+  await competitor.until(includes('Reward already claimed in another tab'))
+  assert.ok(!(await competitor.js(includes('Review it before trying again'))))
   await quests.until('document.activeElement.id === "weekly-heading"')
   assert.equal((await quests.state()).progression.xp, preClaim.progression.xp + 100)
   assert.equal((await quests.state()).progression.rewardClaims.length, 1)
   await quests.reload('Reward claimed')
   assert.ok(!(await quests.js(includes('Claim Reward'))))
   await quests.shot('weekly-reward-claimed.png')
-  await resize(competitor, 1440, 900)
-  await competitor.shot('dashboard-reward-consistency.png')
 
   const rollover = dashboardFixture({ eligible: true, now: new Date(2026, 11, 31, 12) })
   rollover.progression.streak = 7
@@ -1426,6 +1475,31 @@ try {
   await highQuests.route('/achievements', 'lifetime XP')
   console.log('QUESTS LARGE XP', JSON.stringify(await resize(highQuests, 320, 568)))
   console.log('PASS Quests: level consistency, genuine eligibility, active timer, qualifying completion, failure, uncertain acknowledgement, cross-tab claim, reload and legacy year rollover')
+
+  const largeFixture = dashboardFixture()
+  const templates = largeFixture.completedSessions
+  largeFixture.completedSessions = Array.from({ length: 1000 }, (_, index) => ({
+    ...templates[index % templates.length], id: `qa:${index}`,
+    completedAt: new Date(Date.UTC(2026, 0, 1, 12) + (999 - index) * 21600000).toISOString(),
+  }))
+  const large = await tab(await newContext(), preview, { [stateKey]: JSON.stringify(largeFixture) })
+  await large.route('/history', '1000 matching workouts')
+  assert.equal(await large.js('document.querySelectorAll(".review-history li").length'), 12)
+  await large.click('Show more workouts')
+  assert.equal(await large.js('document.querySelectorAll(".review-history li").length'), 24)
+  await large.fill('Workout name', 'Upper')
+  await large.until(includes('500 matching workouts'))
+  await large.route('/records', 'Training overview')
+  await setPeriod(large, 0)
+  await large.until(includes('1,000'))
+  await large.route('/', 'Ready to train.')
+  await large.until(includes('1,000'))
+  assert.deepEqual(await large.state(), largeFixture)
+  assert.deepEqual(await large.js('window.testWrites'), [])
+  await large.route('/achievements', 'Quests')
+  await large.js('document.documentElement.style.fontSize = "150%"')
+  console.log('QUESTS ENLARGED TEXT', JSON.stringify(await resize(large, 320, 568)))
+  console.log('PASS 1,000-workout fixture: history paging and search, all-time analytics, Dashboard, read-only visits and enlarged text')
 
   const showcase = await tab(await newContext(), dev)
   await showcase.route('/tests/fixtures/design/', 'Design system')

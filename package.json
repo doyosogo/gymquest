@@ -12,8 +12,6 @@
     "test:run": "vitest run"
   },
   "dependencies": {
-    "@tailwindcss/vite": "^4.2.4",
-    "framer-motion": "^12.38.0",
     "lucide-react": "^1.12.0",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
@@ -22,6 +20,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@tailwindcss/vite": "^4.2.4",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",
@@ -32,7 +31,10 @@
     "globals": "^17.5.0",
     "postcss": "8.5.23",
     "tailwindcss": "^4.2.4",
-    "vite": "8.1.6",
+    "vite": "8.1.7",
     "vitest": "5.1.2"
+  },
+  "overrides": {
+    "es-toolkit": "1.53.1"
   }
 }

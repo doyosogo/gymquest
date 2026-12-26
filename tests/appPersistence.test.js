@@ -197,7 +197,7 @@ describe('application workouts and progression', () => {
     expect(saved(store).progression).toMatchObject({ xp: 280, rewardClaims: [{ xpAwarded: 100 }] })
   })
 
-  it('verifies an uncertain reward acknowledgement and rejects a competing stale claim under the same lock', async () => {
+  it('verifies an uncertain reward acknowledgement and recognises the competing claim under the same lock', async () => {
     const { store, storage } = await withRoutine()
     await complete(store, 'session:1')
     await complete(store, 'session:2')
@@ -233,13 +233,32 @@ describe('application workouts and progression', () => {
       first.claimWeekly(revision, period), other.claimWeekly(revision, period),
     ])
     expect(winner.ok).toBe(true)
-    expect(loser.code).toBe('state-changed')
+    expect(loser.code).toBe('already-claimed')
+    expect(active(other).notice).toBe(null)
     expect((await other.claimWeekly(active(other).revision, period)).code).toBe('already-claimed')
     expect(saved(other).progression).toMatchObject({ xp: 280, rewardClaims: [{ xpAwarded: 100 }] })
     expect(write).toHaveBeenCalledTimes(1)
     expect(new Set(lockNames.map(call => JSON.stringify(call))).size).toBe(1)
     read.mockRestore()
     write.mockRestore()
+  })
+
+  it('keeps real revision-conflict feedback when the weekly reward is still available', async () => {
+    const { store, storage } = await withRoutine()
+    await complete(store, 'session:1')
+    await complete(store, 'session:2')
+    await complete(store, 'session:3')
+    const stale = active(store).revision
+    const period = getWeeklyQuestProgress(saved(store), now()).periodId
+    const other = createAppStore({ storage, now })
+    await other.start()
+    expect((await other.saveRoutine(active(other).revision, { ...routineInput, id: 'routine:other' })).ok).toBe(true)
+    const before = storage.getItem(STATE_KEY)
+    expect((await store.claimWeekly(stale, period)).code).toBe('state-changed')
+    expect(active(store).notice).toBe('tab-conflict')
+    expect(storage.getItem(STATE_KEY)).toBe(before)
+    expect((await store.claimWeekly(active(store).revision, period)).ok).toBe(true)
+    expect(saved(store).progression.xp).toBe(280)
   })
 
   it('rejects partial numeric rows without changing prior state', async () => {
