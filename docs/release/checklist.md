@@ -2,15 +2,15 @@
 
 Use this checklist after approving the portfolio documentation. Hosting, publishing and release creation require separate approval.
 
-The [Milestone 15 CI run](https://github.com/doyosogo/gymquest/actions/runs/51944089100) passed for commit `d13596a`. The release candidate still needs its own check.
+The [Milestone 16 CI run](https://github.com/doyosogo/gymquest/actions/runs/51946122441) passed for commit `0df42c82dce2252edfa781ee8f2aad8aee77d45d`. The release candidate still needs its own check.
 
 ## Before deployment
 
 - [ ] Verify the GitHub Actions result for the exact release candidate commit and record its run URL.
-- [ ] Select and approve a static host and public origin. Decide whether the app will be served at an origin root or a subpath, and validate the Vite asset base and router settings for that choice.
-- [ ] Review public asset provenance and repository licence decisions with Victor. Resolve the unused public icon sprite deployment question and exclude design concepts and private exports.
+- [ ] Approve the proposed Vercel no-cost deployment and its HTTPS origin. The prepared build expects the origin root.
+- [ ] Review public asset provenance and repository licence decisions with Victor. The unused public sprite was removed from the release inputs. Keep design concepts and private exports outside the deployment.
 - [ ] Build from the committed lockfile using Node.js 24. Check dependency advisories on the release lockfile.
-- [ ] Configure the app-route fallback while serving static assets as files. Confirm missing asset requests receive appropriate responses.
+- [ ] Verify the prepared app-route rewrites on the real host. Confirm static and missing asset requests receive appropriate responses.
 - [ ] Agree on the version and release notes. Record changes, known limitations and relevant upgrade guidance.
 
 ## On the approved host
@@ -22,4 +22,4 @@ The [Milestone 15 CI run](https://github.com/doyosogo/gymquest/actions/runs/5194
 - [ ] Record representative desktop and mobile results, untested engines and devices, and the Web Locks fallback.
 - [ ] Confirm the final URL before adding a live demo link to the README. Publish a GitHub release only with approval.
 
-See [release readiness](../qa/release-readiness.md) for the local baseline and [asset provenance](asset-provenance.md) for publication decisions.
+See the [deployment procedure](deployment.md) and [draft release notes](release-notes.md). See [release readiness](../qa/release-readiness.md) for the local baseline and [asset provenance](asset-provenance.md) for publication decisions.

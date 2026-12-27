@@ -1,0 +1,9 @@
+.env
+.env.*
+*.local
+docs/
+screenshots/
+tests/
+node_modules/
+dist/
+dist-ssr/

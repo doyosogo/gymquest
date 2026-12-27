@@ -1,0 +1,30 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "installCommand": "npm ci",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    { "source": "/dashboard", "destination": "/index.html" },
+    { "source": "/welcome", "destination": "/index.html" },
+    { "source": "/exercises", "destination": "/index.html" },
+    { "source": "/plans", "destination": "/index.html" },
+    { "source": "/plans/:routineId/edit", "destination": "/index.html" },
+    { "source": "/create-workout", "destination": "/index.html" },
+    { "source": "/workout-log", "destination": "/index.html" },
+    { "source": "/records", "destination": "/index.html" },
+    { "source": "/achievements", "destination": "/index.html" },
+    { "source": "/history", "destination": "/index.html" },
+    { "source": "/history/:sessionId", "destination": "/index.html" },
+    { "source": "/history/:sessionId/complete", "destination": "/index.html" }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "no-referrer" }
+      ]
+    }
+  ]
+}
