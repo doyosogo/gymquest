@@ -1,25 +1,20 @@
-# Milestone 17 release preparation
+# Milestone 17 release checklist
 
-Use this checklist after approving the portfolio documentation. Hosting, publishing and release creation require separate approval.
+## Verified production candidate
 
-The [Milestone 16 CI run](https://github.com/doyosogo/gymquest/actions/runs/51946122441) passed for commit `0df42c82dce2252edfa781ee8f2aad8aee77d45d`. The release candidate still needs its own check.
+- [x] Confirm Victor's approval of GymQuest 2.0.0, free Vercel Hobby hosting, current licensing and asset exclusions.
+- [x] Verify CI for the archived source commit `92dba138c50ec9b6594d7ab99da78a369b35ecc1`. [Passing CI run](https://github.com/doyosogo/gymquest/actions/runs/52186857623)
+- [x] Confirm the Hobby scope and publish the archived application to the verified HTTPS origin. [Live demo](https://gymquest-psi.vercel.app)
+- [x] Verify route rewrites, direct links and refresh, missing assets, JS/CSS/SVG types, lazy chunks and security headers.
+- [x] Verify Plan → Train → Review, refresh recovery, timer restoration, history, analytics and duplicate reward protection in isolated Chrome.
+- [x] Verify representative mobile and desktop sizes and capture production evidence using synthetic workouts.
+- [x] Update the README demo link, deployment evidence and release notes. Record browser-local origin isolation and the test limits.
 
-## Before deployment
+## Owner release steps
 
-- [ ] Verify the GitHub Actions result for the exact release candidate commit and record its run URL.
-- [ ] Approve the proposed Vercel no-cost deployment and its HTTPS origin. The prepared build expects the origin root.
-- [ ] Review public asset provenance and repository licence decisions with Victor. The unused public sprite was removed from the release inputs. Keep design concepts and private exports outside the deployment.
-- [ ] Build from the committed lockfile using Node.js 24. Check dependency advisories on the release lockfile.
-- [ ] Verify the prepared app-route rewrites on the real host. Confirm static and missing asset requests receive appropriate responses.
-- [ ] Agree on the version and release notes. Record changes, known limitations and relevant upgrade guidance.
+- [ ] Review and commit the documentation, screenshots and version metadata, then verify CI for that commit.
+- [ ] If the release tag must identify the exact deployed source commit, deploy the final CI-passing tagged candidate and repeat the hosted smoke checks. The current production deployment predates the version metadata and documentation.
+- [ ] Create the approved `v2.0.0` tag and GitHub release only after checking the target revision and deployment correspondence.
+- [ ] Review historical asset rights before any future reuse. Keep designs and private exports out of deployment artefacts.
 
-## On the approved host
-
-- [ ] Verify production assets, icons, lazy route chunks and subpath references. Check for unexpected network requests and confirm the app requires no API credential.
-- [ ] Open and refresh direct links to Dashboard, Plans, Progress and a saved workout detail in the verification profile. Test browser history through deferred routes.
-- [ ] Use an isolated profile and synthetic workouts to run Plan → Train → Review. Confirm local persistence on that origin, including resuming a workout after refresh and claiming an eligible weekly reward once.
-- [ ] Verify export and recovery without moving private training records into the public demo. Explain that the new origin has separate browser storage.
-- [ ] Record representative desktop and mobile results, untested engines and devices, and the Web Locks fallback.
-- [ ] Confirm the final URL before adding a live demo link to the README. Publish a GitHub release only with approval.
-
-See the [deployment procedure](deployment.md) and [draft release notes](release-notes.md). See [release readiness](../qa/release-readiness.md) for the local baseline and [asset provenance](asset-provenance.md) for publication decisions.
+[Deployment evidence and rollback instructions](deployment.md) · [Release notes](release-notes.md) · [Asset provenance](asset-provenance.md)

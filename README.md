@@ -8,7 +8,7 @@ GymQuest is a local-first strength-training tracker. Build routines, log individ
 
 ![Desktop Dashboard showing the next routine, weekly goal, session volume, recent workouts and personal records](docs/screenshots/showcase/dashboard-desktop.webp)
 
-[Run locally](#run-locally) · [Engineering case study](docs/case-study.md) · [Architecture](docs/architecture/overview.md)
+**[Open the live demo](https://gymquest-psi.vercel.app)** · [Run locally](#run-locally) · [Engineering case study](docs/case-study.md) · [Architecture](docs/architecture/overview.md)
 
 ## What you can do
 

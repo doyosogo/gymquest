@@ -1,6 +1,6 @@
-# GymQuest 2.0.0 draft release notes
+# GymQuest 2.0.0 release notes
 
-Version **2.0.0** is proposed and subject to Victor’s approval. The package version, Git tag, GitHub release and production URL remain pending.
+Victor approved **2.0.0**. The verified production demo runs the application from commit `92dba138c50ec9b6594d7ab99da78a369b35ecc1`. The release documentation and package version update follow that deployment. The Git tag and GitHub release remain pending. [Live demo](https://gymquest-psi.vercel.app) · [Deployment evidence](deployment.md)
 
 ## Plan, train and review
 

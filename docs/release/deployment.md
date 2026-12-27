@@ -1,6 +1,37 @@
 # Production deployment plan
 
-Phase A prepares the build and configuration locally. Phase B requires Victor's explicit approval of Vercel, the target account and project, and the deployment itself. No Vercel project was linked and no live URL was created in Phase A.
+GymQuest is live on the approved Vercel Hobby scope. [Production demo](https://gymquest-psi.vercel.app)
+
+## Verified production deployment
+
+| Item | Evidence |
+| --- | --- |
+| Project and scope | `doyosogo/gymquest`, Hobby before and after deployment |
+| Archived source | `92dba138c50ec9b6594d7ab99da78a369b35ecc1` |
+| Exact candidate CI | `verify` passed. [Run 52186857623](https://github.com/doyosogo/gymquest/actions/runs/52186857623) |
+| Deployment | `dpl_3rCfuqTZqv4KWfCEAo6x7c7fbJ2q`, production, Ready. [Vercel deployment](https://vercel.com/doyosogo/gymquest/3rCfuqTZqv4KWfCEAo6x7c7fbJ2q) |
+| Immutable deployment URL | `https://gymquest-j8u9ykitt-doyosogo.vercel.app` |
+| Build | `npm ci` and Vite production build succeeded. Local Vercel CLI 69.10.0 |
+| Published alias | [gymquest-psi.vercel.app](https://gymquest-psi.vercel.app) |
+
+The source came from a Git archive whose embedded commit ID matched the approved candidate. The Vercel metadata filter returned this production deployment for the same SHA. The subsequent README, documentation and 2.0.0 package metadata update is separate from that SHA. Local builds of the archived candidate and the final documentation/version worktree produced byte-identical output. Check CI for the final commit and redeploy it if the release tag must identify the exact hosted source.
+
+## Hosted verification
+
+All 13 representative route URLs returned the app shell over HTTPS with `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`. JS, CSS, SVG and lazy chunks returned the expected MIME types. Missing assets, the removed sprite, an unrelated URL and excluded test and design files returned 404. An invalid workout ID on a known route reached the app’s unavailable state.
+
+An isolated Chrome run of the full retained regression used the production alias for app workflows and loopback for the development-only checks. It verified fresh startup, exercise discovery, routine creation and target edits, individual-set logging, refresh and timer recovery, completion, History, Progress, Quests and duplicate reward protection. The suite found no uncaught exceptions or unexpected HTTP(S) requests. A separate eight-route production pass recorded no browser console errors. No real browser data was used.
+
+Verified viewport coverage included 1440 × 900, 768 × 1024, 390 × 844 and 320 × 568. Physical devices, Safari and assistive technologies remain unverified. Training data is browser- and origin-local. Localhost workouts do not appear on the production origin.
+
+| Capture | Viewport |
+| --- | --- |
+| [Dashboard desktop](../screenshots/production/dashboard-desktop.png) | 1440 × 900 |
+| [Dashboard mobile](../screenshots/production/dashboard-mobile.png) | 390 × 844 |
+| [Active workout mobile](../screenshots/production/active-workout-mobile.png) | 390 × 844 |
+| [Active workout small mobile](../screenshots/production/active-workout-small-mobile.png) | 320 × 568 |
+| [Workout summary](../screenshots/production/workout-summary.png) | 1440 × 900 |
+| [Progress desktop](../screenshots/production/progress-desktop.png) | 1440 × 900 |
 
 ## Candidate settings
 
@@ -27,13 +58,13 @@ LocalStorage belongs to a browser profile and origin. Workouts saved on localhos
 
 ## Phase A verification
 
-The [Milestone 16 CI run](https://github.com/doyosogo/gymquest/actions/runs/51946122441) completed successfully for `0df42c82dce2252edfa781ee8f2aad8aee77d45d`, including its `verify` job. The final deployment commit still needs its own CI result.
+The [Milestone 16 CI run](https://github.com/doyosogo/gymquest/actions/runs/51946122441) completed successfully for `0df42c82dce2252edfa781ee8f2aad8aee77d45d`, including its `verify` job. This is historical Phase A evidence. The live candidate CI is recorded above.
 
 The local production build used the repository build script with an isolated output directory and was served using Vite preview. Chrome exercised fresh startup, direct routes, refresh, back/forward navigation, lazy charts, invalid workout IDs, migration and recovery, and the Plan → Train → Review workflow using synthetic browser data. The build asset scan found no legacy provider endpoint, credential variable name or synthetic test-fixture markers. The four removed files are absent from the build. Both npm audit modes reported zero advisories at verification time. The full retained Chrome suite, 103 Vitest tests, ESLint and the production build passed. Vite preview returned the app shell for 13 representative direct URLs, served JS, CSS and SVG with the expected types, and returned 404 for missing asset requests. All configured fields passed validation against the official Vercel property definitions. The build emitted 790.98 kB of JS and 40.26 kB of CSS raw, matching Milestone 15. Local route and configuration checks do not exercise Vercel’s hosted routing engine.
 
-## Terminal procedure after approval
+## Repeating the terminal deployment after approval
 
-The Vercel CLI is not installed locally. Victor completes the login and project selection. Use the same confirmed CLI version for the deployment commands, and record its version. The example uses npm’s one-off CLI runner. It adds no application dependency.
+The deployment used a one-off Vercel CLI invocation. Victor completed login, and the approved project was linked inside the temporary archive directory. Use the same confirmed CLI version for the deployment commands, and record its version. The example uses npm’s one-off CLI runner. It adds no application dependency.
 
 From the GymQuest checkout, after the final changes have been committed and CI has passed, export the approved commit into a project-local temporary directory. Run this in a POSIX shell that supports `pipefail` such as zsh.
 
